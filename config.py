@@ -1,15 +1,23 @@
 import os
 import secrets
 from pathlib import Path
-from typing import Literal
+from typing import Annotated
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from providers import SPEECH_PROVIDERS, SpeechProviderName
+from tools import TOOLS
 
 ROSTER_FILE = Path(__file__).parent / "data" / "agents.json"
 
-ToolName = Literal["check_availability", "book_appointment", "transfer_to_staff"]
+
+def _known_tool(name: str) -> str:
+    if name not in TOOLS:
+        raise ValueError(f"No tool named {name!r}")
+    return name
+
+
+ToolName = Annotated[str, AfterValidator(_known_tool)]
 
 
 class NewAgent(BaseModel):

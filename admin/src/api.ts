@@ -1,4 +1,5 @@
-export type ToolName = 'check_availability' | 'book_appointment' | 'transfer_to_staff'
+// The server lists the tools in /api/options, so a new tool needs no change here.
+export type ToolName = string
 export type SpeechProviderName = 'cartesia' | 'livekit' | 'openai'
 
 export interface AgentConfig {

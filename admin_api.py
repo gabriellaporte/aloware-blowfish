@@ -6,7 +6,6 @@ import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import get_args
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
@@ -87,7 +86,7 @@ def options() -> Options:
         SpeechOption(name=name, label=provider.label, voices=list(provider.voices), configured=provider.is_configured())
         for name, provider in SPEECH_PROVIDERS.items()
     ]
-    tools = [ToolOption(name=name, description=TOOLS[name].info.description.strip()) for name in get_args(ToolName)]
+    tools = [ToolOption(name=name, description=TOOLS[name].info.description.strip()) for name in TOOLS]
     return Options(speech=speech, tools=tools, browser_calls=browser_calls_configured())
 
 

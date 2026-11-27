@@ -1,6 +1,6 @@
 # Bright Smile Dental receptionist
 
-A phone receptionist for a small dental clinic, built with the LiveKit Agents SDK (Python). Riley answers the call, checks open times, books a visit, hands the caller to a person when needed and hangs up after the goodbye. A small React admin lists the agents, creates new ones, edits each one's instructions, persona, voice and tools, and calls them from the browser. Every new call picks up the saved settings.
+A phone receptionist for a small dental clinic, built with the LiveKit Agents SDK (Python). Riley answers the call, checks open times, books, finds, moves and cancels visits, hands the caller to a person when needed and hangs up after the goodbye. A small React admin lists the agents, creates new ones, edits each one's instructions, persona, voice and tools, and calls them from the browser. Every new call picks up the saved settings.
 
 ## Run it
 
@@ -27,7 +27,7 @@ To use the admin page with this option, run `docker compose up admin` next to it
 ## What I built
 
 - **Scenario.** A caller wants a cleaning on Tuesday afternoon. Riley checks the diary, offers times, takes the name and phone number, reads the number back and books.
-- **Tools.** `check_availability`, `book_appointment` and `transfer_to_staff`. Each one can be switched off in the admin, and the model only sees the ones that are on. `end_call` is always on: the agent says its goodbye, which the caller cannot cut short, and then hangs up. The diary is generated fresh for each call from today's date, with some slots already taken, so the demo works on any day.
+- **Tools.** `check_availability`, `book_appointment`, `find_appointment`, `move_appointment`, `cancel_appointment` and `transfer_to_staff`. Each one can be switched off in the admin, and the model only sees the ones that are on. `end_call` is always on: the agent says its goodbye, which the caller cannot cut short, and then hangs up. A caller's visits are found by phone number, so a family can share one; bookings are saved to `data/appointments.json`, so a visit booked on one call can be moved or cancelled on the next. Some hours of the next two weeks are taken by other patients, so the demo works on any day.
 - **When things go wrong.** If a provider fails, the call switches to the other one (OpenAI or LiveKit Inference) without the caller noticing. If every provider of a stage fails, the caller hears a recorded apology and the call ends, instead of silence. A caller who goes quiet is asked twice whether they are still there, then the agent says goodbye and hangs up.
 - **Guardrails.** The clinic refuses bookings with no name, a short phone number, a past time or a taken slot, and Riley reads the refusal to the caller. The prompt keeps her from giving medical advice, sends emergencies to 911, never shares other patients' details and steers off-topic talk back to the clinic. These rules sit after the editable instructions and are not editable, so an operator cannot remove them by accident.
 - **Sounding like a phone call.** Short answers, one question at a time, times, dates and phone numbers written the usual way ("2:00 PM", "(555) 201-4489") so the voice reads them naturally and the transcript is easy to read, a few words before each lookup so there is no dead air, and no lists or markdown that would sound odd when spoken.
@@ -74,7 +74,7 @@ What I learned:
 
 ## With more time
 
-- Keep bookings in a real calendar instead of a diary generated per call.
+- Keep bookings in a real calendar instead of a JSON file.
 - A phone number through LiveKit SIP, so it can be tested from a real phone.
 - Automated evals of whole conversations: right tool, right arguments, guardrails held.
 - Tune the end-of-turn wait and interruptions with real callers, not synthetic ones.

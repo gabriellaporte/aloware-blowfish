@@ -7,7 +7,7 @@ from datetime import date, datetime
 
 from livekit.agents import RunContext, ToolError, function_tool
 
-from clinic import BookingRefused, Clinic, local_now
+from clinic import Appointment, BookingRefused, Clinic, local_now, save_appointments
 
 logger = logging.getLogger("receptionist")
 
@@ -41,13 +41,57 @@ async def book_appointment(context: RunContext[CallState], patient_name: str, ph
         day: The day of the visit, as YYYY-MM-DD.
         start_time: The start time, as HH:MM in 24-hour time.
     """
+    clinic = context.userdata.clinic
     starts_at = _parse(datetime.fromisoformat, f"{day}T{start_time}")
-    try:
-        appointment = context.userdata.clinic.book(patient_name, phone, starts_at, now=local_now())
-    except BookingRefused as refusal:
-        raise ToolError(str(refusal)) from refusal
+    appointment = _change(clinic, lambda: clinic.book(patient_name, phone, starts_at, now=local_now()))
     logger.info("booked %s", appointment)
     return f"Booked {appointment.patient} on {appointment.starts_at:%A %Y-%m-%d at %H:%M}."
+
+
+@function_tool
+async def find_appointment(context: RunContext[CallState], phone: str) -> str:
+    """Lists the upcoming visits booked under a phone number.
+
+    Args:
+        phone: The phone number the visits were booked with, digits only.
+    """
+    visits = context.userdata.clinic.upcoming_visits(phone, now=local_now())
+    if not visits:
+        return "No upcoming visit under that phone number."
+    return " ".join(f"{visit.patient} has a visit on {visit.starts_at:%A %Y-%m-%d at %H:%M}." for visit in visits)
+
+
+@function_tool
+async def move_appointment(context: RunContext[CallState], phone: str, visit_starts_at: str, new_day: str, new_start_time: str) -> str:
+    """Moves one of the caller's upcoming visits to a new time, once they have confirmed the new time.
+
+    Args:
+        phone: The phone number the visit was booked with, digits only.
+        visit_starts_at: When the visit starts now, as YYYY-MM-DDTHH:MM, from find_appointment.
+        new_day: The new day, as YYYY-MM-DD.
+        new_start_time: The new start time, as HH:MM in 24-hour time.
+    """
+    clinic = context.userdata.clinic
+    starts_at = _parse(datetime.fromisoformat, visit_starts_at)
+    new_starts_at = _parse(datetime.fromisoformat, f"{new_day}T{new_start_time}")
+    moved = _change(clinic, lambda: clinic.move(phone, starts_at, new_starts_at, now=local_now()))
+    logger.info("moved to %s", moved)
+    return f"Moved {moved.patient}'s visit to {moved.starts_at:%A %Y-%m-%d at %H:%M}."
+
+
+@function_tool
+async def cancel_appointment(context: RunContext[CallState], phone: str, visit_starts_at: str) -> str:
+    """Cancels one of the caller's upcoming visits, once they have confirmed they want it cancelled.
+
+    Args:
+        phone: The phone number the visit was booked with, digits only.
+        visit_starts_at: When the visit starts, as YYYY-MM-DDTHH:MM, from find_appointment.
+    """
+    clinic = context.userdata.clinic
+    starts_at = _parse(datetime.fromisoformat, visit_starts_at)
+    cancelled = _change(clinic, lambda: clinic.cancel(phone, starts_at, now=local_now()))
+    logger.info("cancelled %s", cancelled)
+    return f"Cancelled {cancelled.patient}'s visit on {cancelled.starts_at:%A %Y-%m-%d at %H:%M}."
 
 
 @function_tool
@@ -77,7 +121,17 @@ async def end_call(context: RunContext[CallState], goodbye: str) -> None:
     farewell.add_done_callback(lambda _: context.session.shutdown())
 
 
-TOOLS = {tool.info.name: tool for tool in (check_availability, book_appointment, transfer_to_staff)}
+TOOLS = {tool.info.name: tool for tool in (check_availability, book_appointment, find_appointment, move_appointment, cancel_appointment, transfer_to_staff)}
+
+
+def _change(clinic: Clinic, change: Callable[[], Appointment]) -> Appointment:
+    """Applies a change to the diary and keeps it for the next call, or tells the agent why the clinic refused."""
+    try:
+        appointment = change()
+    except BookingRefused as refusal:
+        raise ToolError(str(refusal)) from refusal
+    save_appointments(clinic)
+    return appointment
 
 
 def _parse[T](parse: Callable[[str], T], value: str) -> T:
