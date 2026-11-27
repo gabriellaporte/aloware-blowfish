@@ -1,41 +1,70 @@
-"""The services that hear the caller and speak the replies. The LLM is OpenAI either way."""
+"""The AI services behind a call. Each one falls back to the other provider when its keys are set."""
 
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
-from livekit.agents import inference, stt, tts
+from livekit.agents import inference, llm, stt, tts
 from livekit.plugins import openai
 
+LLM_MODEL = "gpt-4.1-mini"
+OPENAI_KEYS = ("OPENAI_API_KEY",)
+LIVEKIT_KEYS = ("LIVEKIT_API_KEY", "LIVEKIT_API_SECRET")
+
 SpeechProviderName = Literal["openai", "livekit"]
+
+
+def has_keys(names: tuple[str, ...]) -> bool:
+    return all(os.environ.get(name) for name in names)
 
 
 @dataclass(frozen=True)
 class SpeechProvider:
     label: str
     voices: tuple[str, ...]
-    required_env: tuple[str, ...]
+    required_keys: tuple[str, ...]
     listener: Callable[[], stt.STT]
     speaker: Callable[[str], tts.TTS]
 
     def is_configured(self) -> bool:
-        return all(os.environ.get(name) for name in self.required_env)
+        return has_keys(self.required_keys)
 
 
 SPEECH_PROVIDERS: dict[SpeechProviderName, SpeechProvider] = {
     "openai": SpeechProvider(
         label="OpenAI (needs only the OpenAI key)",
         voices=("alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"),
-        required_env=("OPENAI_API_KEY",),
+        required_keys=OPENAI_KEYS,
         listener=lambda: openai.STT(use_realtime=True),
         speaker=lambda voice: openai.TTS(voice=voice),
     ),
     "livekit": SpeechProvider(
         label="Deepgram through LiveKit Inference (faster, needs LiveKit Cloud keys)",
         voices=("thalia", "andromeda", "helena", "asteria", "apollo", "orion"),
-        required_env=("LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"),
+        required_keys=LIVEKIT_KEYS,
         listener=lambda: inference.STT("deepgram/nova-3"),
         speaker=lambda voice: inference.TTS("deepgram/aura-2", voice=voice),
     ),
 }
+
+
+def listener_for(speech: SpeechProviderName) -> stt.STT:
+    return stt.FallbackAdapter([provider.listener() for provider in _chosen_then_backups(speech)])
+
+
+def speaker_for(speech: SpeechProviderName, voice: str) -> tts.TTS:
+    chosen, *backups = _chosen_then_backups(speech)
+    return tts.FallbackAdapter([chosen.speaker(voice), *(backup.speaker(backup.voices[0]) for backup in backups)])
+
+
+def language_model() -> llm.LLM:
+    models: list[llm.LLM] = [openai.LLM(model=LLM_MODEL)]
+    if has_keys(LIVEKIT_KEYS):
+        models.append(inference.LLM(f"openai/{LLM_MODEL}"))
+    return llm.FallbackAdapter(models)
+
+
+def _chosen_then_backups(speech: SpeechProviderName) -> list[SpeechProvider]:
+    chosen = SPEECH_PROVIDERS[speech]
+    return [chosen, *(provider for provider in SPEECH_PROVIDERS.values() if provider is not chosen and provider.is_configured())]

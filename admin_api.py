@@ -69,7 +69,7 @@ def read_config() -> AgentConfig:
 def update_config(config: AgentConfig) -> AgentConfig:
     provider = SPEECH_PROVIDERS[config.speech]
     if not provider.is_configured():
-        raise HTTPException(422, f"{provider.label} needs {', '.join(provider.required_env)} in .env")
+        raise HTTPException(422, f"{provider.label} needs {', '.join(provider.required_keys)} in .env")
     save_config(config)
     return config
 

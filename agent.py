@@ -3,8 +3,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from clinic import BookingRefused, Clinic, local_now, sample_clinic
-from config import AgentConfig, load_config
 from dotenv import load_dotenv
 from livekit.agents import (
     Agent,
@@ -19,13 +17,15 @@ from livekit.agents import (
     cli,
     function_tool,
 )
-from livekit.plugins import openai, silero
-from providers import SPEECH_PROVIDERS
+from livekit.plugins import silero
+
+from clinic import BookingRefused, Clinic, local_now, sample_clinic
+from config import AgentConfig, load_config
+from providers import language_model, listener_for, speaker_for
 
 load_dotenv()
 logger = logging.getLogger("receptionist")
 
-LLM_MODEL = "gpt-4.1-mini"
 AGENT_NAME = "receptionist"
 # Production mode otherwise prewarms one process per CPU; a local demo takes one call at a time.
 IDLE_PROCESSES = 1
@@ -118,12 +118,11 @@ server = AgentServer(setup_fnc=prewarm, num_idle_processes=IDLE_PROCESSES)
 @server.rtc_session(agent_name=AGENT_NAME)
 async def entrypoint(ctx: JobContext) -> None:
     config = load_config()
-    speech = SPEECH_PROVIDERS[config.speech]
     session = AgentSession[CallState](
         userdata=CallState(sample_clinic(local_now().date())),
-        stt=speech.listener(),
-        llm=openai.LLM(model=LLM_MODEL),
-        tts=speech.speaker(config.voice),
+        stt=listener_for(config.speech),
+        llm=language_model(),
+        tts=speaker_for(config.speech, config.voice),
         vad=ctx.proc.userdata["vad"],
     )
     agent = Agent(instructions=instructions_for(config, local_now()), tools=[TOOLS[name] for name in config.tools])
