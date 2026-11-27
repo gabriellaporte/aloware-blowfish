@@ -35,7 +35,7 @@ class SpeechProvider:
 
 SPEECH_PROVIDERS: dict[SpeechProviderName, SpeechProvider] = {
     "openai": SpeechProvider(
-        label="OpenAI (needs only the OpenAI key)",
+        label="OpenAI",
         voices=("alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"),
         required_keys=OPENAI_KEYS,
         # Without a setting, the model once heard a caller's "Bye." as Chinese.
@@ -43,7 +43,7 @@ SPEECH_PROVIDERS: dict[SpeechProviderName, SpeechProvider] = {
         speaker=lambda voice: openai.TTS(voice=voice),
     ),
     "livekit": SpeechProvider(
-        label="Deepgram through LiveKit Inference (faster, needs LiveKit Cloud keys)",
+        label="Deepgram via LiveKit Inference",
         voices=("thalia", "andromeda", "helena", "asteria", "apollo", "orion"),
         required_keys=LIVEKIT_KEYS,
         listener=lambda: inference.STT("deepgram/nova-3"),

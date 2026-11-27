@@ -65,6 +65,10 @@ export const deleteAgent = (id: string) => request<AgentConfig[]>(`/api/agents/$
 
 export const startCall = (id: string) => request<CallAccess>(`/api/agents/${id}/calls`, { method: 'POST' })
 
+export const voicePreviewUrl = (speech: SpeechProviderName, voice: string) => `/voices/${speech}-${voice}.mp3`
+
+export const voiceName = (voice: string) => voice[0].toUpperCase() + voice.slice(1)
+
 export const initials = (name: string) =>
   name
     .split(/\s+/)

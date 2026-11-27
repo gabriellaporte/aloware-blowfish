@@ -80,6 +80,10 @@ a {
 
 button,
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
   font: inherit;
   font-weight: 600;
   font-size: 0.95rem;
@@ -133,6 +137,13 @@ button.quiet:hover {
 button.danger {
   background: var(--danger);
   border-color: var(--danger);
+}
+
+.icon-button {
+  flex: none;
+  width: 2.6rem;
+  height: 2.6rem;
+  padding: 0;
 }
 
 /* Shell */
@@ -339,7 +350,8 @@ main {
   margin-bottom: 1.5rem;
 }
 
-label {
+label,
+.field {
   display: grid;
   gap: 0.35rem;
   font-weight: 600;
@@ -433,6 +445,109 @@ textarea {
 .savebar button.quiet,
 .savebar button.danger {
   margin-left: auto;
+}
+
+/* Voice picker */
+
+.voice-picker {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.voice-field {
+  position: relative;
+  flex: 1;
+}
+
+.voice-field input {
+  padding-right: 2.5rem;
+}
+
+.voice-field > svg {
+  position: absolute;
+  right: 0.8rem;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+
+.voice-list {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  right: 0;
+  max-height: 18rem;
+  overflow-y: auto;
+  padding: 0.35rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgb(12 34 33 / 0.18);
+  font-weight: 400;
+}
+
+.voice-group {
+  padding: 0.6rem 0.6rem 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.voice-group small {
+  display: block;
+  font-weight: 400;
+}
+
+[role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+[role='option'][data-active='true'] {
+  background: #eef5dc;
+}
+
+[role='option'][aria-selected='true'] {
+  font-weight: 700;
+}
+
+[role='option'][aria-disabled='true'] {
+  color: #74827f;
+  cursor: default;
+}
+
+[role='option'] > svg {
+  margin-left: auto;
+  color: var(--green);
+}
+
+.voice-play {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  color: var(--teal);
+  cursor: pointer;
+}
+
+.voice-play:hover {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+}
+
+.voice-empty {
+  margin: 0;
+  padding: 0.75rem 0.6rem;
+  color: var(--ink-soft);
 }
 
 /* Call room */

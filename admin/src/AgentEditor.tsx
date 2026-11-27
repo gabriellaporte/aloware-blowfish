@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { deleteAgent, fetchAgent, saveAgent, type AgentConfig, type Options, type ToolName } from './api'
 import { Avatar } from './Avatar'
 import { agentsHref, callHref } from './route'
+import { VoicePicker } from './VoicePicker'
 
 type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'confirm-delete' } | { kind: 'failed'; message: string }
 
@@ -20,13 +21,6 @@ export function AgentEditor({ agentId, options }: { agentId: string; options: Op
   const edit = (changes: Partial<AgentConfig>) => {
     setAgent({ ...agent, ...changes })
     setStatus({ kind: 'idle' })
-  }
-
-  const voices = options.speech.find((provider) => provider.name === agent.speech)?.voices ?? []
-
-  const chooseSpeech = (name: string) => {
-    const provider = options.speech.find((candidate) => candidate.name === name)
-    if (provider) edit({ speech: provider.name, voice: provider.voices[0] })
   }
 
   const toggleTool = (tool: ToolName, enabled: boolean) =>
@@ -79,25 +73,9 @@ export function AgentEditor({ agentId, options }: { agentId: string; options: Op
           Greeting
           <textarea rows={2} value={agent.greeting} onChange={(event) => edit({ greeting: event.target.value })} required />
         </label>
-        <div className="pair">
-          <label>
-            Speech
-            <select value={agent.speech} onChange={(event) => chooseSpeech(event.target.value)}>
-              {options.speech.map((provider) => (
-                <option key={provider.name} value={provider.name} disabled={!provider.configured}>
-                  {provider.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Voice
-            <select value={agent.voice} onChange={(event) => edit({ voice: event.target.value })}>
-              {voices.map((voice) => (
-                <option key={voice}>{voice}</option>
-              ))}
-            </select>
-          </label>
+        <div className="field">
+          <label htmlFor="agent-voice">Voice</label>
+          <VoicePicker id="agent-voice" speech={options.speech} value={agent} onChange={(voice) => edit(voice)} />
         </div>
       </section>
 
