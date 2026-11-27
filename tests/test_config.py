@@ -1,6 +1,6 @@
 import pytest
 
-from config import AgentConfig, LastAgent, Roster, UnknownAgent
+from config import AgentConfig, LastAgent, NewAgent, Roster, UnknownAgent
 
 
 def riley(agent_id: str = "0000000a") -> AgentConfig:
@@ -26,14 +26,14 @@ def test_refuses_an_unknown_id() -> None:
         Roster(agents=[riley()]).find("ffffffff")
 
 
-def test_a_new_agent_copies_the_first_one_under_a_fresh_id() -> None:
+def test_a_new_agent_starts_with_the_first_agents_instructions_and_tools() -> None:
     roster = Roster(agents=[riley()])
 
-    agent = roster.add_copy_of_default()
+    agent = roster.add(NewAgent(name="Sam", greeting="Hello, Sam speaking.", speech="livekit", voice="thalia"))
 
     assert agent.id != "0000000a"
-    assert agent.name == "New agent"
-    assert agent.instructions == riley().instructions
+    assert (agent.name, agent.voice) == ("Sam", "thalia")
+    assert (agent.instructions, agent.tools) == (riley().instructions, riley().tools)
     assert roster.agents[-1] == agent
 
 

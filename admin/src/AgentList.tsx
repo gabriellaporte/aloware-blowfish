@@ -1,8 +1,9 @@
 import { Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { createAgent, fetchAgents, type AgentConfig, type Options } from './api'
+import { fetchAgents, type AgentConfig, type Options } from './api'
 import { Avatar } from './Avatar'
 import { DeleteAgentDialog } from './DeleteAgentDialog'
+import { NewAgentDialog } from './NewAgentDialog'
 import { agentHref, callHref } from './route'
 
 const CONSOLE_COMMAND = 'uv run -m livekit.agents console agent.py'
@@ -19,22 +20,12 @@ export function AgentList({ options }: { options: Options }) {
       .catch((failure: Error) => setError(failure.message))
   }, [])
 
-  const create = async () => {
-    setCreating(true)
-    try {
-      window.location.hash = agentHref((await createAgent()).id)
-    } catch (failure) {
-      setError((failure as Error).message)
-      setCreating(false)
-    }
-  }
-
   return (
     <>
       <div className="page-head">
         <h1>Agents</h1>
-        <button className="secondary" onClick={create} disabled={creating}>
-          {creating ? 'Creating…' : 'New agent'}
+        <button className="secondary" onClick={() => setCreating(true)} disabled={!agents}>
+          New agent
         </button>
       </div>
       <p className="lede">
@@ -79,6 +70,7 @@ export function AgentList({ options }: { options: Options }) {
           </li>
         ))}
       </ul>
+      {creating && agents && <NewAgentDialog options={options} template={agents[0]} onClose={() => setCreating(false)} />}
       {deleting && (
         <DeleteAgentDialog
           agent={deleting}

@@ -355,6 +355,11 @@ main {
   margin-bottom: 1.5rem;
 }
 
+.fields {
+  display: grid;
+  gap: 1.25rem;
+}
+
 label,
 .field {
   display: grid;
@@ -392,6 +397,12 @@ textarea {
   display: grid;
   grid-template-columns: 2fr 1fr;
   gap: 1rem;
+}
+
+label small {
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
 }
 
 .help {

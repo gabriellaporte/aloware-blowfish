@@ -11,6 +11,8 @@ export interface AgentConfig {
   tools: ToolName[]
 }
 
+export type NewAgent = Pick<AgentConfig, 'name' | 'greeting' | 'speech' | 'voice'>
+
 interface Choice<Name> {
   name: Name
   label: string
@@ -57,7 +59,7 @@ export const fetchAgents = () => request<AgentConfig[]>('/api/agents')
 
 export const fetchAgent = (id: string) => request<AgentConfig>(`/api/agents/${id}`)
 
-export const createAgent = () => request<AgentConfig>('/api/agents', { method: 'POST' })
+export const createAgent = (agent: NewAgent) => request<AgentConfig>('/api/agents', json('POST', agent))
 
 export const saveAgent = (agent: AgentConfig) => request<AgentConfig>(`/api/agents/${agent.id}`, json('PUT', agent))
 

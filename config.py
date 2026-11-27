@@ -12,22 +12,27 @@ ROSTER_FILE = Path(__file__).parent / "data" / "agents.json"
 ToolName = Literal["check_availability", "book_appointment", "transfer_to_staff"]
 
 
-class AgentConfig(BaseModel):
-    """What an operator can change from the admin UI. Read at the start of every call."""
+class NewAgent(BaseModel):
+    """What the admin asks for when it creates an agent."""
 
-    id: str = Field(pattern=r"^[0-9a-f]{8}$")
     name: str = Field(min_length=1, max_length=40)
     greeting: str = Field(min_length=1, max_length=300)
     speech: SpeechProviderName
     voice: str
-    instructions: str = Field(min_length=1, max_length=4000)
-    tools: list[ToolName]
 
     @model_validator(mode="after")
-    def voice_belongs_to_speech_provider(self) -> "AgentConfig":
+    def voice_belongs_to_speech_provider(self) -> "NewAgent":
         if self.voice not in SPEECH_PROVIDERS[self.speech].voices:
             raise ValueError(f"{self.speech} has no voice named {self.voice!r}")
         return self
+
+
+class AgentConfig(NewAgent):
+    """What an operator can change from the admin UI. Read at the start of every call."""
+
+    id: str = Field(pattern=r"^[0-9a-f]{8}$")
+    instructions: str = Field(min_length=1, max_length=4000)
+    tools: list[ToolName]
 
 
 class UnknownAgent(LookupError):
@@ -52,8 +57,10 @@ class Roster(BaseModel):
     def default(self) -> AgentConfig:
         return self.agents[0]
 
-    def add_copy_of_default(self) -> AgentConfig:
-        agent = self.default().model_copy(update={"id": secrets.token_hex(4), "name": "New agent"})
+    def add(self, new: NewAgent) -> AgentConfig:
+        """A new agent starts with the first agent's instructions and tools, so it can take calls right away."""
+        template = self.default()
+        agent = AgentConfig(id=secrets.token_hex(4), instructions=template.instructions, tools=template.tools, **new.model_dump())
         self.agents.append(agent)
         return agent
 

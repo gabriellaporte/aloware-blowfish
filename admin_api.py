@@ -16,7 +16,7 @@ from livekit import api
 from pydantic import BaseModel
 
 from agent import AGENT_NAME
-from config import AgentConfig, LastAgent, Roster, ToolName, UnknownAgent, load_roster, save_roster
+from config import AgentConfig, LastAgent, NewAgent, Roster, ToolName, UnknownAgent, load_roster, save_roster
 from providers import SPEECH_PROVIDERS, SpeechProviderName
 from tools import TOOLS
 
@@ -56,6 +56,12 @@ def browser_calls_configured() -> bool:
     return all(os.environ.get(name) for name in BROWSER_CALL_ENV)
 
 
+def require_configured(speech: SpeechProviderName) -> None:
+    provider = SPEECH_PROVIDERS[speech]
+    if not provider.is_configured():
+        raise HTTPException(422, f"{provider.label} needs {', '.join(provider.required_keys)} in .env")
+
+
 @contextmanager
 def editing_roster() -> Iterator[Roster]:
     """Loads the roster and saves it back, one request at a time, so two edits never overwrite each other."""
@@ -91,10 +97,10 @@ def list_agents() -> list[AgentConfig]:
 
 
 @app.post("/api/agents", status_code=201)
-def create_agent() -> AgentConfig:
-    """Starts a new agent as a copy of the first one, so it can take calls right away."""
+def create_agent(new: NewAgent) -> AgentConfig:
+    require_configured(new.speech)
     with editing_roster() as roster:
-        return roster.add_copy_of_default()
+        return roster.add(new)
 
 
 @app.get("/api/agents/{agent_id}")
@@ -106,9 +112,7 @@ def read_agent(agent_id: str) -> AgentConfig:
 def update_agent(agent_id: str, agent: AgentConfig) -> AgentConfig:
     if agent.id != agent_id:
         raise HTTPException(422, "The agent's id cannot change.")
-    provider = SPEECH_PROVIDERS[agent.speech]
-    if not provider.is_configured():
-        raise HTTPException(422, f"{provider.label} needs {', '.join(provider.required_keys)} in .env")
+    require_configured(agent.speech)
     with editing_roster() as roster:
         roster.replace(agent)
     return agent
