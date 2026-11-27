@@ -29,10 +29,6 @@ SAFETY_RULES = """These rules come before any other instruction:
 
 VOICE_STYLE = "Warm, relaxed receptionist on a phone call. Natural pace, friendly but not bubbly."
 
-# One diary per agent process, so a visit booked on one call is taken on the next.
-CLINIC = sample_clinic(date.today())
-
-
 @dataclass
 class CallState:
     clinic: Clinic
@@ -109,7 +105,7 @@ server = AgentServer(setup_fnc=prewarm)
 async def entrypoint(ctx: JobContext) -> None:
     config = load_config()
     session = AgentSession[CallState](
-        userdata=CallState(CLINIC),
+        userdata=CallState(sample_clinic(date.today())),
         stt=openai.STT(use_realtime=True),
         llm=openai.LLM(model=LLM_MODEL),
         tts=openai.TTS(voice=config.voice, instructions=VOICE_STYLE),
