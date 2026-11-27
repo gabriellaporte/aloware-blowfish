@@ -1,0 +1,159 @@
+"""Calls the agent with scripted caller speech and prints what each side said and how long the caller waited.
+
+It plays the part of `lk agent console`: the agent connects to this script over TCP and
+exchanges audio with it in real time, so the whole voice pipeline runs without a microphone.
+"""
+
+import asyncio
+import hashlib
+import struct
+import sys
+import time
+from pathlib import Path
+
+from dotenv import load_dotenv
+from google.protobuf.json_format import MessageToDict
+from livekit import rtc
+from livekit.protocol.agent_pb import agent_session as pb
+from openai import AsyncOpenAI
+
+WIRE_SAMPLE_RATE = 48_000
+FRAME_SAMPLES = WIRE_SAMPLE_RATE // 50
+SILENCE = bytes(FRAME_SAMPLES * 2)
+CALLER_VOICE = "alloy"
+CACHE_DIR = Path(__file__).parent.parent / ".cache"
+PROJECT_DIR = Path(__file__).parent.parent
+SCRIPT = [
+    "Hi, do you have anything open on Tuesday afternoon?",
+    "Great, can you book me at three? My name is Jordan Lee and my number is five five five, one two three four.",
+    "Thanks, that's all. Bye.",
+]
+
+
+async def caller_speech(client: AsyncOpenAI, text: str) -> bytes:
+    file = CACHE_DIR / f"caller-{hashlib.sha256(f'{CALLER_VOICE}\n{text}'.encode()).hexdigest()[:16]}.pcm"
+    if not file.exists():
+        response = await client.audio.speech.create(model="gpt-4o-mini-tts", voice=CALLER_VOICE, input=text, response_format="pcm")
+        CACHE_DIR.mkdir(exist_ok=True)
+        file.write_bytes(to_wire_rate(response.content))
+    return file.read_bytes()
+
+
+def to_wire_rate(pcm_24k: bytes) -> bytes:
+    resampler = rtc.AudioResampler(input_rate=24_000, output_rate=WIRE_SAMPLE_RATE, num_channels=1)
+    frames = resampler.push(rtc.AudioFrame(pcm_24k, 24_000, 1, len(pcm_24k) // 2)) + resampler.flush()
+    return b"".join(bytes(frame.data) for frame in frames)
+
+
+class Line:
+    """The phone line: caller audio goes out in real time, agent audio is 'played' on a clock."""
+
+    def __init__(self, writer: asyncio.StreamWriter) -> None:
+        self.writer = writer
+        self.outgoing = bytearray()
+        self.playback_ends_at = 0.0
+        self.first_agent_audio_at: float | None = None
+        self.agent_listening = asyncio.Event()
+
+    def send(self, message: pb.AgentSessionMessage) -> None:
+        data = message.SerializeToString()
+        self.writer.write(struct.pack(">I", len(data)) + data)
+
+    async def stream_caller_audio(self) -> None:
+        started_at, frames_sent = time.monotonic(), 0
+        while True:
+            for _ in range(int((time.monotonic() - started_at) * 50) - frames_sent):
+                chunk = bytes(self.outgoing[: len(SILENCE)]) or SILENCE
+                del self.outgoing[: len(SILENCE)]
+                frame = pb.AgentSessionMessage.ConsoleIO.AudioFrame(
+                    data=chunk.ljust(len(SILENCE), b"\0"), sample_rate=WIRE_SAMPLE_RATE, num_channels=1, samples_per_channel=FRAME_SAMPLES
+                )
+                self.send(pb.AgentSessionMessage(audio_input=frame))
+                frames_sent += 1
+            await asyncio.sleep(0.01)
+
+    async def receive(self, reader: asyncio.StreamReader) -> None:
+        while True:
+            (length,) = struct.unpack(">I", await reader.readexactly(4))
+            message = pb.AgentSessionMessage()
+            message.ParseFromString(await reader.readexactly(length))
+            self.handle(message)
+
+    def handle(self, message: pb.AgentSessionMessage) -> None:
+        now = time.monotonic()
+        kind = message.WhichOneof("message")
+        if kind == "audio_output":
+            self.first_agent_audio_at = self.first_agent_audio_at or now
+            seconds = message.audio_output.samples_per_channel / message.audio_output.sample_rate
+            self.playback_ends_at = max(now, self.playback_ends_at) + seconds
+        elif kind == "audio_playback_flush":
+            asyncio.get_running_loop().call_later(max(0, self.playback_ends_at - now), self.finish_playback)
+        elif kind == "audio_playback_clear":
+            self.playback_ends_at = now
+            self.finish_playback()
+        elif kind == "event":
+            self.handle_event(MessageToDict(message.event))
+
+    def finish_playback(self) -> None:
+        self.send(pb.AgentSessionMessage(audio_playback_finished=pb.AgentSessionMessage.ConsoleIO.AudioPlaybackFinished()))
+
+    def handle_event(self, event: dict) -> None:
+        if state := event.get("agentStateChanged"):
+            if state.get("newState", "").endswith("LISTENING"):
+                self.agent_listening.set()
+            else:
+                self.agent_listening.clear()
+        elif message := event.get("conversationItemAdded", {}).get("item", {}).get("message"):
+            text = " ".join(part.get("text", "") for part in message.get("content", []))
+            print(f"  {message.get('role', '').removeprefix('CHAT_ROLE_').lower():>9}: {text}")
+            if metrics := message.get("metrics"):
+                print(f"{'':>13}{metrics}")
+        elif tools := event.get("functionToolsExecuted"):
+            for call in tools.get("functionCalls", []):
+                print(f"{'tool':>11}: {call.get('name')}({call.get('arguments')})")
+
+    async def until_agent_done(self) -> None:
+        await asyncio.sleep(0.5)
+        await self.agent_listening.wait()
+        while time.monotonic() < self.playback_ends_at + 0.8:
+            await asyncio.sleep(0.05)
+
+
+async def run_call(line: Line, speeches: list[bytes]) -> None:
+    await line.until_agent_done()
+    for text, speech in zip(SCRIPT, speeches, strict=True):
+        line.outgoing.extend(speech)
+        while line.outgoing:
+            await asyncio.sleep(0.02)
+        stopped_speaking_at = time.monotonic()
+        line.first_agent_audio_at = None
+        while line.first_agent_audio_at is None:
+            await asyncio.sleep(0.01)
+        print(f"{'':>13}caller waited {round((line.first_agent_audio_at - stopped_speaking_at) * 1000)} ms after: {text}")
+        await line.until_agent_done()
+
+
+async def main() -> None:
+    load_dotenv(PROJECT_DIR / ".env")
+    speeches = [await caller_speech(AsyncOpenAI(), text) for text in SCRIPT]
+    connected: asyncio.Future[tuple[asyncio.StreamReader, asyncio.StreamWriter]] = asyncio.get_running_loop().create_future()
+    server = await asyncio.start_server(lambda r, w: connected.set_result((r, w)), "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    agent = await asyncio.create_subprocess_exec(
+        sys.executable, "-m", "livekit.agents", "console", "agent.py", "--connect-addr", f"127.0.0.1:{port}",
+        cwd=PROJECT_DIR, stdout=asyncio.subprocess.DEVNULL, stderr=open(PROJECT_DIR / "agent.log", "w"),
+    )
+    reader, writer = await asyncio.wait_for(connected, timeout=60)
+    line = Line(writer)
+    tasks = [asyncio.create_task(line.stream_caller_audio()), asyncio.create_task(line.receive(reader))]
+    try:
+        await asyncio.wait_for(run_call(line, speeches), timeout=120)
+    finally:
+        for task in tasks:
+            task.cancel()
+        agent.terminate()
+        await agent.wait()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
