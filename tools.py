@@ -62,6 +62,21 @@ async def transfer_to_staff(reason: str) -> str:
     return "The front desk has been notified. Tell the caller you are connecting them now and to hold for a moment."
 
 
+@function_tool
+async def end_call(context: RunContext[CallState], goodbye: str) -> None:
+    """Hangs up the call.
+
+    Use it only after the caller has said goodbye or told you they need nothing else.
+    Never use it in the same turn as another tool, and never right after a booking: ask first whether they need anything else.
+
+    Args:
+        goodbye: One short sentence to say before hanging up.
+    """
+    # LiveKit's EndCallTool lets the caller's next words cut its goodbye short; this one always finishes it.
+    farewell = context.session.say(goodbye, allow_interruptions=False)
+    farewell.add_done_callback(lambda _: context.session.shutdown())
+
+
 TOOLS = {tool.info.name: tool for tool in (check_availability, book_appointment, transfer_to_staff)}
 
 

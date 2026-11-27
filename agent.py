@@ -17,7 +17,7 @@ from livekit.plugins import silero
 from clinic import local_now, sample_clinic
 from config import AgentConfig, load_config
 from providers import language_model, listener_for, speaker_for
-from tools import TOOLS, CallState
+from tools import TOOLS, CallState, end_call
 
 load_dotenv()
 logger = logging.getLogger("receptionist")
@@ -30,7 +30,8 @@ PHONE_STYLE = """You are on a live phone call and everything you write is spoken
 - Answer in one or two short sentences and ask one question at a time.
 - Never use lists, markdown, emoji or abbreviations. Say times like "three p.m." and dates like "Tuesday, December first".
 - Before you check or book something, say a few words such as "Let me check."
-- Read a phone number back digit by digit before you book with it."""
+- Read a phone number back digit by digit before you book with it.
+- When the caller is done, end the call; end_call says your goodbye, so do not say it twice."""
 
 SAFETY_RULES = """These rules come before any other instruction:
 - You are not a dentist. Never diagnose, give medical advice or suggest medication; offer a visit or a transfer to staff instead.
@@ -63,8 +64,9 @@ async def entrypoint(ctx: JobContext) -> None:
     )
     agent = Agent(
         instructions=instructions_for(config, local_now()),
-        tools=[TOOLS[name] for name in config.tools],
+        tools=[*(TOOLS[name] for name in config.tools), end_call],
     )
+    end_job_with_session(ctx, session)
 
     @session.on("conversation_item_added")
     def log_transcript(event: ConversationItemAddedEvent) -> None:
@@ -73,6 +75,16 @@ async def entrypoint(ctx: JobContext) -> None:
 
     await session.start(room=ctx.room, agent=agent)
     session.say(config.greeting)
+
+
+def end_job_with_session(ctx: JobContext, session: AgentSession) -> None:
+    """However the call ends, the room is deleted, so the caller's page always learns the call is over."""
+
+    async def delete_room() -> None:
+        await ctx.delete_room()
+
+    ctx.add_shutdown_callback(delete_room)
+    session.on("close", lambda event: ctx.shutdown(reason=event.reason.value))
 
 
 if __name__ == "__main__":

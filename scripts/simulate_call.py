@@ -76,7 +76,7 @@ class Line:
 
     async def stream_caller_audio(self) -> None:
         started_at, frames_sent = time.monotonic(), 0
-        while True:
+        while not self.writer.is_closing():
             for _ in range(int((time.monotonic() - started_at) * 50) - frames_sent):
                 chunk = bytes(self.outgoing[: len(SILENCE)]) or SILENCE
                 del self.outgoing[: len(SILENCE)]
@@ -88,10 +88,17 @@ class Line:
             await asyncio.sleep(0.01)
 
     async def receive(self, reader: asyncio.StreamReader) -> None:
+        """Returns when the agent hangs up."""
         while True:
-            (length,) = struct.unpack(">I", await reader.readexactly(4))
+            try:
+                (length,) = struct.unpack(">I", await reader.readexactly(4))
+                data = await reader.readexactly(length)
+            except asyncio.IncompleteReadError:
+                print(f"{'':>13}the agent hung up")
+                self.writer.close()
+                return
             message = pb.AgentSessionMessage()
-            message.ParseFromString(await reader.readexactly(length))
+            message.ParseFromString(data)
             self.handle(message)
 
     def handle(self, message: pb.AgentSessionMessage) -> None:
@@ -179,12 +186,15 @@ async def main(script: list[str], log: TextIO) -> None:
     )
     reader, writer = await asyncio.wait_for(connected, timeout=60)
     line = Line(writer)
-    tasks = [asyncio.create_task(line.stream_caller_audio()), asyncio.create_task(line.receive(reader))]
+    streaming = asyncio.create_task(line.stream_caller_audio())
+    call = [asyncio.create_task(run_call(line, script, speeches)), asyncio.create_task(line.receive(reader))]
     try:
-        await asyncio.wait_for(run_call(line, script, speeches), timeout=120)
+        _, unfinished = await asyncio.wait(call, timeout=120, return_when=asyncio.FIRST_COMPLETED)
+        if len(unfinished) == len(call):
+            raise TimeoutError("The call took longer than two minutes.")
         print_summary(line.stages_ms)
     finally:
-        for task in tasks:
+        for task in [streaming, *call]:
             task.cancel()
         agent.terminate()
         await agent.wait()
