@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 from livekit.agents import Agent, AgentServer, AgentSession, ConversationItemAddedEvent, JobContext, JobProcess, RunContext, ToolError, cli, function_tool
 from livekit.plugins import openai, silero
 
-from clinic import BookingRefused, Clinic, sample_clinic
+from clinic import BookingRefused, Clinic, local_now, sample_clinic
 from config import AgentConfig, load_config
 from speech import SPEECH_PROVIDERS
 
@@ -63,7 +63,7 @@ async def book_appointment(context: RunContext[CallState], patient_name: str, ph
     """
     starts_at = _parse(datetime.fromisoformat, f"{day}T{start_time}")
     try:
-        appointment = context.userdata.clinic.book(patient_name, phone, starts_at, now=datetime.now())
+        appointment = context.userdata.clinic.book(patient_name, phone, starts_at, now=local_now())
     except BookingRefused as refusal:
         raise ToolError(str(refusal)) from refusal
     logger.info("booked %s", appointment)
@@ -109,13 +109,13 @@ async def entrypoint(ctx: JobContext) -> None:
     config = load_config()
     speech = SPEECH_PROVIDERS[config.speech]
     session = AgentSession[CallState](
-        userdata=CallState(sample_clinic(date.today())),
+        userdata=CallState(sample_clinic(local_now().date())),
         stt=speech.listener(),
         llm=openai.LLM(model=LLM_MODEL),
         tts=speech.speaker(config.voice),
         vad=ctx.proc.userdata["vad"],
     )
-    agent = Agent(instructions=instructions_for(config, datetime.now()), tools=[TOOLS[name] for name in config.tools])
+    agent = Agent(instructions=instructions_for(config, local_now()), tools=[TOOLS[name] for name in config.tools])
 
     @session.on("conversation_item_added")
     def log_transcript(event: ConversationItemAddedEvent) -> None:

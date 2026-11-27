@@ -1,10 +1,13 @@
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 OPENING_HOUR = 9
 CLOSING_HOUR = 17
 LUNCH_HOUR = 12
 MIN_PHONE_DIGITS = 7
+# The diary keeps the clinic's wall-clock times, wherever the agent runs; Docker containers run on UTC.
+TIMEZONE = ZoneInfo("America/New_York")
 
 
 class BookingRefused(Exception):
@@ -57,3 +60,7 @@ def sample_clinic(today: date) -> Clinic:
         if (offset + hour) % 2
     ]
     return Clinic(booked)
+
+
+def local_now() -> datetime:
+    return datetime.now(TIMEZONE).replace(tzinfo=None)
