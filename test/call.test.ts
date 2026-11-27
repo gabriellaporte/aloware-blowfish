@@ -1,16 +1,30 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Call, type CallerTurn } from '../src/call/call.ts';
+import { Call, type CallDependencies, type CallerTurn } from '../src/call/call.ts';
+import type { TurnRecord } from '../src/call/reply.ts';
 import { FakeBrain, fakeVoice, greeting, silentLog } from './support.ts';
 
-function callAt(clock: { now: number }) {
+const ONE_HUNDRED_MS_OF_AUDIO = 800;
+
+function callAt(clock: { now: number }, overrides: Partial<CallDependencies> = {}) {
   const turns: CallerTurn[] = [];
   const played: string[] = [];
+  const marks: string[] = [];
+  const records: TurnRecord[] = [];
   const brain = new FakeBrain();
   const call = new Call(
-    { brain, voice: fakeVoice, play: (audio) => played.push(audio.toString()), onCallerTurn: (turn) => turns.push(turn), log: silentLog },
+    {
+      brain,
+      voice: fakeVoice,
+      play: (audio) => played.push(audio.toString()),
+      markPlayback: (name) => marks.push(name),
+      onCallerTurn: (turn) => turns.push(turn),
+      onTurnFinished: (record) => records.push(record),
+      log: silentLog,
+      ...overrides,
+    },
     () => clock.now,
   );
-  return { call, turns, played, brain };
+  return { call, turns, played, marks, records, brain };
 }
 
 describe('Call', () => {
@@ -100,5 +114,55 @@ describe('Call', () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(brain.histories).toEqual([]);
     expect(played).toEqual([]);
+  });
+
+  it('times every stage from the last word until the caller hears the reply', async () => {
+    const clock = { now: 0 };
+    const { call, records, marks } = callAt(clock, {
+      brain: {
+        async *reply() {
+          clock.now += 500;
+          yield await Promise.resolve('We open at nine.');
+        },
+      },
+      voice: {
+        async *speak(sentences) {
+          for await (const sentence of sentences) {
+            clock.now += 200;
+            yield Buffer.alloc(ONE_HUNDRED_MS_OF_AUDIO, sentence);
+          }
+        },
+      },
+    });
+    call.receiveAudio();
+    call.hearSegment('When do you open?', 2);
+    clock.now = 2_000 + 280;
+    call.hearEndOfSpeech('speech_final');
+    await vi.waitFor(() => expect(marks).toEqual(['turn-1']));
+
+    clock.now += 100 + 150;
+    call.hearPlayback('turn-1');
+
+    expect(records).toEqual([
+      {
+        index: 1,
+        caller: 'When do you open?',
+        agent: 'We open at nine.',
+        endedBy: 'speech_final',
+        stagesMs: { transcript: 280, brain: 500, voice: 200, playback: 150, total: 1_130 },
+      },
+    ]);
+  });
+
+  it('records a reply Twilio never confirmed when the caller hangs up', async () => {
+    const { call, records, marks } = callAt({ now: 0 });
+    call.receiveAudio();
+
+    call.hearSegment('Hi.', 1);
+    call.hearEndOfSpeech('speech_final');
+    await vi.waitFor(() => expect(marks).toHaveLength(1));
+    call.hangUp();
+
+    expect(records.map(({ agent, stagesMs }) => ({ agent, total: stagesMs.total }))).toEqual([{ agent: 'Reply 1.', total: undefined }]);
   });
 });

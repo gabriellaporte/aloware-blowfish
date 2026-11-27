@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 const DEFAULT_PORT = 3000;
 
 export interface Config {
@@ -8,6 +10,7 @@ export interface Config {
   openAiApiKey: string;
   elevenLabsApiKey: string;
   elevenLabsVoiceId: string;
+  callsDir: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -19,6 +22,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     openAiApiKey: requireEnv('OPENAI_API_KEY', env),
     elevenLabsApiKey: requireEnv('ELEVENLABS_API_KEY', env),
     elevenLabsVoiceId: requireEnv('ELEVENLABS_VOICE_ID', env),
+    callsDir: fileURLToPath(new URL('../calls/', import.meta.url)),
   };
 }
 

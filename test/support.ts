@@ -1,4 +1,8 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import twilio from 'twilio';
+import { afterAll } from 'vitest';
 import type { Brain, ChatMessage } from '../src/agent/openai.ts';
 import type { Services } from '../src/app.ts';
 import type { TranscriptListener } from '../src/call/call.ts';
@@ -13,7 +17,10 @@ export const config: Config = {
   openAiApiKey: 'test-openai-key',
   elevenLabsApiKey: 'test-elevenlabs-key',
   elevenLabsVoiceId: 'test-voice',
+  callsDir: mkdtempSync(join(tmpdir(), 'blowfish-calls-')),
 };
+
+afterAll(() => rmSync(config.callsDir, { recursive: true, force: true }));
 
 export const greeting = { text: 'Hi, how can I help?', audio: Buffer.from('greeting audio') };
 
