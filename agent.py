@@ -23,7 +23,7 @@ from livekit.agents import (
 from livekit.plugins import silero
 
 from clinic import local_now, sample_clinic
-from config import AgentConfig, load_config
+from config import AgentConfig, load_roster
 from providers import language_model, listener_for, speaker_for
 from tools import TOOLS, CallState, end_call
 
@@ -66,7 +66,9 @@ server = AgentServer(setup_fnc=prewarm, num_idle_processes=IDLE_PROCESSES)
 
 @server.rtc_session(agent_name=AGENT_NAME)
 async def entrypoint(ctx: JobContext) -> None:
-    config = load_config()
+    roster = load_roster()
+    # The admin names the agent in the dispatch; a console call names none.
+    config = roster.find(ctx.job.metadata) if ctx.job.metadata else roster.default()
     session = AgentSession[CallState](
         userdata=CallState(sample_clinic(local_now().date())),
         stt=listener_for(config.speech),
