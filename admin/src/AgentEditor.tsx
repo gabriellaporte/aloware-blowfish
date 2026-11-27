@@ -1,3 +1,4 @@
+import { ArrowLeft, Phone, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { fetchAgent, saveAgent, type AgentConfig, type Options, type ToolName } from './api'
 import { Avatar } from './Avatar'
@@ -8,17 +9,23 @@ import { VoicePicker } from './VoicePicker'
 type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'failed'; message: string }
 
 export function AgentEditor({ agentId, options }: { agentId: string; options: Options }) {
+  const [saved, setSaved] = useState<AgentConfig>()
   const [agent, setAgent] = useState<AgentConfig>()
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     fetchAgent(agentId)
-      .then(setAgent)
+      .then((loaded) => {
+        setSaved(loaded)
+        setAgent(loaded)
+      })
       .catch((error: Error) => setStatus({ kind: 'failed', message: error.message }))
   }, [agentId])
 
-  if (!agent) return status.kind === 'failed' ? <p role="alert">{status.message}</p> : <div className="agent-row skeleton" />
+  if (!agent || !saved) return status.kind === 'failed' ? <p role="alert">{status.message}</p> : <div className="agent-row skeleton" />
+
+  const changed = JSON.stringify(agent) !== JSON.stringify(saved)
 
   const edit = (changes: Partial<AgentConfig>) => {
     setAgent({ ...agent, ...changes })
@@ -32,7 +39,9 @@ export function AgentEditor({ agentId, options }: { agentId: string; options: Op
     event.preventDefault()
     setStatus({ kind: 'saving' })
     try {
-      setAgent(await saveAgent(agent))
+      const stored = await saveAgent(agent)
+      setSaved(stored)
+      setAgent(stored)
       setStatus({ kind: 'saved' })
     } catch (error) {
       setStatus({ kind: 'failed', message: (error as Error).message })
@@ -41,44 +50,53 @@ export function AgentEditor({ agentId, options }: { agentId: string; options: Op
 
   return (
     <form onSubmit={submit} className="editor">
+      <a href={agentsHref} className="back">
+        <ArrowLeft aria-hidden="true" size={16} />
+        Agents
+      </a>
       <div className="page-head">
-        <a href={agentsHref} className="back">
-          ← Agents
-        </a>
-      </div>
-      <div className="page-head">
-        <Avatar name={agent.name || '?'} tone="agent" size="large" />
-        <h1>{agent.name || 'Unnamed agent'}</h1>
+        <Avatar name={saved.name} tone="agent" size="large" />
+        <h1>{saved.name}</h1>
+        <button type="button" className="quiet" onClick={() => setDeleting(true)}>
+          <Trash2 aria-hidden="true" size={16} />
+          Delete
+        </button>
         {options.browser_calls && (
-          <a href={callHref(agent.id)} className="button secondary">
+          <a href={callHref(agent.id)} className="button">
+            <Phone aria-hidden="true" size={16} />
             Call
           </a>
         )}
       </div>
 
       <section>
-        <h2>Persona</h2>
-        <label>
-          Name
-          <input value={agent.name} onChange={(event) => edit({ name: event.target.value })} required maxLength={40} />
-        </label>
-        <label>
-          Greeting
-          <textarea rows={2} value={agent.greeting} onChange={(event) => edit({ greeting: event.target.value })} required />
-        </label>
-        <div className="field">
-          <label htmlFor="agent-voice">Voice</label>
-          <VoicePicker id="agent-voice" speech={options.speech} value={agent} onChange={(voice) => edit(voice)} />
+        <h2>Identity</h2>
+        <div className="fields">
+          <label>
+            Name
+            <input value={agent.name} onChange={(event) => edit({ name: event.target.value })} required maxLength={40} />
+          </label>
+          <div className="field">
+            <label htmlFor="agent-voice">Voice</label>
+            <VoicePicker id="agent-voice" speech={options.speech} value={agent} onChange={(voice) => edit(voice)} />
+          </div>
         </div>
       </section>
 
       <section>
-        <h2>Instructions</h2>
-        <label>
-          What the agent knows and how it behaves
-          <textarea rows={10} value={agent.instructions} onChange={(event) => edit({ instructions: event.target.value })} required />
-        </label>
-        <p className="help">Phone manners and the safety rules are added after these instructions and cannot be edited here.</p>
+        <h2>Conversation</h2>
+        <div className="fields">
+          <label>
+            First message
+            <textarea rows={2} value={agent.greeting} onChange={(event) => edit({ greeting: event.target.value })} required maxLength={300} />
+            <small>Said word for word the moment a call connects, so the caller hears it without waiting for the AI.</small>
+          </label>
+          <label>
+            Instructions
+            <textarea rows={12} value={agent.instructions} onChange={(event) => edit({ instructions: event.target.value })} required maxLength={4000} />
+            <small>What the agent knows and how it behaves. Phone manners and the safety rules are added after these and cannot be edited.</small>
+          </label>
+        </div>
       </section>
 
       <section>
@@ -86,29 +104,36 @@ export function AgentEditor({ agentId, options }: { agentId: string; options: Op
         <div className="tools">
           {options.tools.map((tool) => (
             <label key={tool.name} className="tool">
-              <input type="checkbox" checked={agent.tools.includes(tool.name)} onChange={(event) => toggleTool(tool.name, event.target.checked)} />
               <span>
                 <code>{tool.name}</code>
                 <small>{tool.description}</small>
               </span>
+              <input type="checkbox" role="switch" checked={agent.tools.includes(tool.name)} onChange={(event) => toggleTool(tool.name, event.target.checked)} />
             </label>
           ))}
         </div>
         <p className="help">The agent can always end the call once the caller says goodbye.</p>
       </section>
 
-      <footer className="savebar">
-        <button disabled={status.kind === 'saving'}>{status.kind === 'saving' ? 'Saving…' : 'Save'}</button>
-        {status.kind === 'saved' && <span role="status">Saved. The next call uses it.</span>}
-        {status.kind === 'failed' && <span role="alert">{status.message}</span>}
-        <button type="button" className="quiet" onClick={() => setDeleting(true)}>
-          Delete agent
-        </button>
-      </footer>
+      {(changed || status.kind !== 'idle') && (
+        <footer className="savebar">
+          {status.kind === 'failed' && <span role="alert">{status.message}</span>}
+          {status.kind === 'saved' && !changed && <span role="status">Saved. The next call uses it.</span>}
+          {changed && status.kind !== 'failed' && <span>Unsaved changes</span>}
+          {changed && (
+            <>
+              <button type="button" className="secondary" onClick={() => edit(saved)}>
+                Discard
+              </button>
+              <button disabled={status.kind === 'saving'}>{status.kind === 'saving' ? 'Saving…' : 'Save changes'}</button>
+            </>
+          )}
+        </footer>
+      )}
 
       {deleting && (
         <DeleteAgentDialog
-          agent={agent}
+          agent={saved}
           onClose={() => setDeleting(false)}
           onDeleted={() => {
             window.location.hash = agentsHref

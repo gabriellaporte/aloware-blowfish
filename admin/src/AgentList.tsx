@@ -1,6 +1,6 @@
-import { Trash2 } from 'lucide-react'
+import { Pencil, Phone, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { fetchAgents, type AgentConfig, type Options } from './api'
+import { fetchAgents, voiceName, type AgentConfig, type Options } from './api'
 import { Avatar } from './Avatar'
 import { DeleteAgentDialog } from './DeleteAgentDialog'
 import { NewAgentDialog } from './NewAgentDialog'
@@ -8,11 +8,13 @@ import { agentHref, callHref } from './route'
 
 const CONSOLE_COMMAND = 'uv run -m livekit.agents console agent.py'
 
+type Dialog = { kind: 'none' } | { kind: 'create' } | { kind: 'delete'; agent: AgentConfig }
+
 export function AgentList({ options }: { options: Options }) {
   const [agents, setAgents] = useState<AgentConfig[]>()
   const [error, setError] = useState<string>()
-  const [creating, setCreating] = useState(false)
-  const [deleting, setDeleting] = useState<AgentConfig>()
+  const [dialog, setDialog] = useState<Dialog>({ kind: 'none' })
+  const close = () => setDialog({ kind: 'none' })
 
   useEffect(() => {
     fetchAgents()
@@ -20,19 +22,28 @@ export function AgentList({ options }: { options: Options }) {
       .catch((failure: Error) => setError(failure.message))
   }, [])
 
+  const providerLabel = (agent: AgentConfig) => options.speech.find((provider) => provider.name === agent.speech)?.label
+
   return (
     <>
       <div className="page-head">
-        <h1>Agents</h1>
-        <button className="secondary" onClick={() => setCreating(true)} disabled={!agents}>
+        <div>
+          <h1>Agents</h1>
+          <p className="lede">
+            {options.browser_calls ? (
+              'Call an agent to talk to it through your microphone. Edits apply from the next call.'
+            ) : (
+              <>
+                Talk to the first agent in a terminal with <code>{CONSOLE_COMMAND}</code>. Add LiveKit keys to .env to call from this page.
+              </>
+            )}
+          </p>
+        </div>
+        <button onClick={() => setDialog({ kind: 'create' })} disabled={!agents}>
+          <Plus aria-hidden="true" size={18} />
           New agent
         </button>
       </div>
-      <p className="lede">
-        {options.browser_calls
-          ? 'Call an agent to talk to it through your microphone. Edits apply from the next call.'
-          : `Talk to the first agent in a terminal with ${CONSOLE_COMMAND}. Add LiveKit keys to .env to call from this page.`}
-      </p>
       {error && <p role="alert">{error}</p>}
       {!agents && !error && <div className="agent-row skeleton" />}
       <ul className="agents">
@@ -44,25 +55,30 @@ export function AgentList({ options }: { options: Options }) {
                 {agent.name}
               </a>
               <p>“{agent.greeting}”</p>
-              <small>
-                {agent.voice} voice · {agent.tools.length} tools
-              </small>
+              <ul className="facts">
+                <li>
+                  {voiceName(agent.voice)} · {providerLabel(agent)}
+                </li>
+                <li>{agent.tools.length === 1 ? '1 tool' : `${agent.tools.length} tools`}</li>
+              </ul>
             </div>
             <div className="agent-actions">
-              <a href={agentHref(agent.id)} className="button secondary">
-                Edit
-              </a>
               {options.browser_calls && (
                 <a href={callHref(agent.id)} className="button">
+                  <Phone aria-hidden="true" size={16} />
                   Call
                 </a>
               )}
+              <a href={agentHref(agent.id)} className="button secondary">
+                <Pencil aria-hidden="true" size={16} />
+                Edit
+              </a>
               <button
                 className="quiet icon-button"
                 aria-label={`Delete ${agent.name}`}
                 title={agents.length === 1 ? 'Keep at least one agent' : `Delete ${agent.name}`}
                 disabled={agents.length === 1}
-                onClick={() => setDeleting(agent)}
+                onClick={() => setDialog({ kind: 'delete', agent })}
               >
                 <Trash2 aria-hidden="true" size={18} />
               </button>
@@ -70,18 +86,17 @@ export function AgentList({ options }: { options: Options }) {
           </li>
         ))}
       </ul>
-      {creating && agents && <NewAgentDialog options={options} template={agents[0]} onClose={() => setCreating(false)} />}
-      {deleting && (
+      {dialog.kind === 'create' && agents && <NewAgentDialog options={options} template={agents[0]} onClose={close} />}
+      {dialog.kind === 'delete' && (
         <DeleteAgentDialog
-          agent={deleting}
-          onClose={() => setDeleting(undefined)}
+          agent={dialog.agent}
+          onClose={close}
           onDeleted={(remaining) => {
             setAgents(remaining)
-            setDeleting(undefined)
+            close()
           }}
         />
       )}
     </>
   )
 }
-

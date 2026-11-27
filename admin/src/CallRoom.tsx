@@ -9,6 +9,7 @@ import {
   type UseSessionReturn,
 } from '@livekit/components-react'
 import { TokenSource, Track } from 'livekit-client'
+import { ArrowLeft } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchAgent, startCall, type AgentConfig } from './api'
 import { Avatar } from './Avatar'
@@ -77,7 +78,8 @@ export function CallRoom({ agentId }: { agentId: string }) {
     <div className="room">
       <header className="room-head">
         <a href={agentsHref} className="back">
-          ← Agents
+          <ArrowLeft aria-hidden="true" size={16} />
+          Agents
         </a>
         <span>Call with {name}</span>
         {phase.kind === 'on-call' && <Timer since={phase.startedAt} />}
