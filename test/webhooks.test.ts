@@ -1,9 +1,9 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { STATUS_PATH, VOICE_PATH } from '../src/twilio/webhooks.ts';
-import { config, twilioSignature } from './support.ts';
+import { config, FakeTranscriber, twilioSignature } from './support.ts';
 
-const app = await buildApp(config);
+const app = await buildApp(config, new FakeTranscriber().services);
 afterAll(() => app.close());
 
 function postForm(path: string, params: Record<string, string>, signature: string) {

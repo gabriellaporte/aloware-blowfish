@@ -1,11 +1,11 @@
 import twilio from 'twilio';
-import { loadConfig, requireEnv } from '../src/config.ts';
+import { loadPublicHost, requireEnv } from '../src/config.ts';
 import { STATUS_PATH, VOICE_PATH } from '../src/twilio/webhooks.ts';
 
 const to = process.argv[2];
 if (!to?.startsWith('+')) throw new Error('Usage: npm run call -- +15551234567');
 
-const { publicHost } = loadConfig();
+const publicHost = loadPublicHost();
 const client = twilio(requireEnv('TWILIO_ACCOUNT_SID'), requireEnv('TWILIO_AUTH_TOKEN'));
 
 const call = await client.calls.create({

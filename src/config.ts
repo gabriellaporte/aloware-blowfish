@@ -4,14 +4,20 @@ export interface Config {
   port: number;
   publicHost: string;
   twilioAuthToken: string;
+  deepgramApiKey: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     port: env.PORT ? portNumber(env.PORT) : DEFAULT_PORT,
-    publicHost: bareHostname(requireEnv('PUBLIC_HOST', env)),
+    publicHost: loadPublicHost(env),
     twilioAuthToken: requireEnv('TWILIO_AUTH_TOKEN', env),
+    deepgramApiKey: requireEnv('DEEPGRAM_API_KEY', env),
   };
+}
+
+export function loadPublicHost(env: NodeJS.ProcessEnv = process.env): string {
+  return bareHostname(requireEnv('PUBLIC_HOST', env));
 }
 
 export function requireEnv(name: string, env: NodeJS.ProcessEnv = process.env): string {

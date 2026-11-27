@@ -1,8 +1,8 @@
 import twilio from 'twilio';
-import { loadConfig, requireEnv } from '../src/config.ts';
+import { loadPublicHost, requireEnv } from '../src/config.ts';
 import { STATUS_PATH, VOICE_PATH } from '../src/twilio/webhooks.ts';
 
-const { publicHost } = loadConfig();
+const publicHost = loadPublicHost();
 const phoneNumber = requireEnv('TWILIO_PHONE_NUMBER');
 const client = twilio(requireEnv('TWILIO_ACCOUNT_SID'), requireEnv('TWILIO_AUTH_TOKEN'));
 
