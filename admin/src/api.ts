@@ -1,0 +1,31 @@
+export type ToolName = 'check_availability' | 'book_appointment' | 'transfer_to_staff'
+
+export interface AgentConfig {
+  name: string
+  greeting: string
+  voice: string
+  instructions: string
+  tools: ToolName[]
+}
+
+export interface Options {
+  voices: string[]
+  tools: { name: ToolName; description: string }[]
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, init)
+  if (!response.ok) throw new Error(`${init?.method ?? 'GET'} ${path} answered ${response.status}: ${await response.text()}`)
+  return (await response.json()) as T
+}
+
+export const fetchOptions = () => request<Options>('/api/options')
+
+export const fetchConfig = () => request<AgentConfig>('/api/config')
+
+export const saveConfig = (config: AgentConfig) =>
+  request<AgentConfig>('/api/config', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(config),
+  })

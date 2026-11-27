@@ -1,0 +1,80 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1a1a1a;
+  background: #f6f7f8;
+}
+
+main {
+  max-width: 44rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+h1 {
+  margin-bottom: 0.25rem;
+}
+
+.hint {
+  margin-top: 0;
+  color: #666;
+}
+
+form {
+  display: grid;
+  gap: 1rem;
+}
+
+label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  font-weight: 400;
+  padding: 0.5rem;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: white;
+}
+
+fieldset {
+  display: grid;
+  gap: 0.75rem;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+
+.tool {
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  font-weight: 400;
+}
+
+.tool small {
+  display: block;
+  color: #666;
+}
+
+footer {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+button {
+  font: inherit;
+  padding: 0.5rem 1.25rem;
+  border: 0;
+  border-radius: 6px;
+  background: #1a1a1a;
+  color: white;
+  cursor: pointer;
+}
+
+[role='alert'] {
+  color: #b00020;
+}
