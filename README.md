@@ -33,10 +33,12 @@ To use the admin page with this option, run `docker compose up admin` next to it
 - **Sounding like a phone call.** Short answers, one question at a time, times said the way people say them ("two p.m."), a few words before each lookup so there is no dead air, and no lists or markdown that would sound odd when spoken.
 - **Trying it without a microphone.** `uv run scripts/simulate_call.py` plays a scripted booking call, `uv run scripts/simulate_call.py guardrails` asks for medication advice and another patient's visit, then for a person, and `uv run scripts/simulate_call.py silence` says nothing at all.
 - **Several agents.** `data/agents.json` holds every agent, validated with Pydantic. A browser call names its agent in LiveKit's dispatch metadata, and the worker loads that agent when the call starts, so a change needs no restart.
+- **The admin.** A sidebar with a setup panel that shows which providers have keys, a dialog that creates an agent only once its form is finished, a voice picker you can type into with a sample of every voice, and a confirmation before deleting. `uv run -m scripts.record_voice_previews` records the samples with the same TTS models the calls use.
 - **The call room.** A page per call with both avatars, the live transcript, mute and hang-up. It uses LiveKit's React session hooks, so the connection, the agent's state and the transcript come from the SDK instead of hand-written event handling.
 
 ### Decisions
 
+- **The first message is its own field.** It is spoken word for word as the call connects, with no model call, so the caller hears it at once and it always says the same thing.
 - **No database.** The admin API and the agent share one JSON file, as the brief allows. Saving writes a temporary file and renames it, so a call that starts mid-save never reads half a file, and the API saves one edit at a time.
 - **One worker, many agents.** A single worker serves every agent and reads the agent's settings when a call starts, instead of one worker per agent. That keeps "edit, then call again" instant.
 - **OpenAI by default.** The STT, LLM and TTS all run on one OpenAI key, so anyone can try it. LiveKit Inference is an option in the admin and needs no extra key beyond the LiveKit project.
