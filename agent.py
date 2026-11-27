@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime
+from pathlib import Path
 
 from dotenv import load_dotenv
 from livekit.agents import (
@@ -8,9 +9,14 @@ from livekit.agents import (
     AgentSession,
     ChatMessage,
     ConversationItemAddedEvent,
+    ErrorEvent,
     JobContext,
     JobProcess,
     cli,
+    llm,
+    stt,
+    tts,
+    utils,
 )
 from livekit.plugins import silero
 
@@ -25,6 +31,8 @@ logger = logging.getLogger("receptionist")
 AGENT_NAME = "receptionist"
 # Production mode otherwise prewarms one process per CPU; a local demo takes one call at a time.
 IDLE_PROCESSES = 1
+TROUBLE_AUDIO = Path(__file__).parent / "assets" / "technical-trouble.wav"
+TROUBLE_LINE = "I'm sorry, we're having technical trouble on our end. Please call us back in a few minutes. Goodbye."
 
 PHONE_STYLE = """You are on a live phone call and everything you write is spoken aloud.
 - Answer in one or two short sentences and ask one question at a time.
@@ -67,6 +75,7 @@ async def entrypoint(ctx: JobContext) -> None:
         tools=[*(TOOLS[name] for name in config.tools), end_call],
     )
     end_job_with_session(ctx, session)
+    apologize_when_a_stage_fails(session)
 
     @session.on("conversation_item_added")
     def log_transcript(event: ConversationItemAddedEvent) -> None:
@@ -85,6 +94,21 @@ def end_job_with_session(ctx: JobContext, session: AgentSession) -> None:
 
     ctx.add_shutdown_callback(delete_room)
     session.on("close", lambda event: ctx.shutdown(reason=event.reason.value))
+
+
+def apologize_when_a_stage_fails(session: AgentSession) -> None:
+    """A stage fails for good only after every provider behind it failed, so the apology is pre-recorded."""
+    apologized = False
+
+    @session.on("error")
+    def apologize_and_hang_up(event: ErrorEvent) -> None:
+        nonlocal apologized
+        if apologized or not isinstance(event.error, llm.LLMError | stt.STTError | tts.TTSError) or event.error.recoverable:
+            return
+        apologized = True
+        logger.error("ending the call after an unrecoverable %s", event.error.type)
+        apology = session.say(TROUBLE_LINE, audio=utils.audio.audio_frames_from_file(str(TROUBLE_AUDIO)), allow_interruptions=False)
+        apology.add_done_callback(lambda _: session.shutdown())
 
 
 if __name__ == "__main__":
