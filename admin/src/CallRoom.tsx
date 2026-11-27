@@ -13,7 +13,7 @@ import {
 import { TokenSource, Track } from 'livekit-client'
 import { ArrowLeft, Mic, MicOff, Phone, PhoneOff } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { fetchAgent, startCall, type AgentConfig } from './api'
+import { fetchAgent, loadedAgent, startCall, type AgentConfig } from './api'
 import { Avatar } from './Avatar'
 import { agentHref, agentsHref } from './route'
 
@@ -32,7 +32,7 @@ const AGENT_STATE_LABELS: Record<string, string> = {
 }
 
 export function CallRoom({ agentId }: { agentId: string }) {
-  const [agent, setAgent] = useState<AgentConfig>()
+  const [agent, setAgent] = useState(() => loadedAgent(agentId))
   const [phase, setPhase] = useState<Phase>({ kind: 'ready' })
   const tokenSource = useMemo(
     () =>
@@ -131,7 +131,7 @@ function Room({ session, agent, phase, onCall, onHangUp }: RoomProps) {
             {live && callerTrack && <BarVisualizer track={callerTrack} barCount={7} options={{ minHeight: 12 }} />}
           </Tile>
           <Tile name={name} status={live ? AGENT_STATE_LABELS[agentSession.state] : undefined} speaking={live && agentSession.state === 'speaking'}>
-            <Avatar name={name} tone="agent" size="large" speaking={live && agentSession.state === 'speaking'} />
+            <Avatar name={name} tone="agent" size="large" agentId={agent?.id} speaking={live && agentSession.state === 'speaking'} />
             {live && <BarVisualizer state={agentSession.state} track={agentSession.microphoneTrack} barCount={7} options={{ minHeight: 12 }} />}
           </Tile>
         </div>

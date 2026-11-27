@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 
 export type Route = { page: 'agents' } | { page: 'agent'; id: string } | { page: 'call'; id: string }
 
@@ -6,8 +7,19 @@ export type Route = { page: 'agents' } | { page: 'agent'; id: string } | { page:
 export function useRoute(): Route {
   const hash = useSyncExternalStore(
     (onChange) => {
-      window.addEventListener('hashchange', onChange)
-      return () => window.removeEventListener('hashchange', onChange)
+      // The browser snapshots the old page, React draws the new one synchronously, and the two are animated.
+      const animate = () => (document.startViewTransition ? document.startViewTransition(() => flushSync(onChange)) : onChange())
+      // The call room opens as a circle that grows from the button the caller pressed.
+      const rememberPress = (event: PointerEvent) => {
+        document.documentElement.style.setProperty('--pressed-x', `${event.clientX}px`)
+        document.documentElement.style.setProperty('--pressed-y', `${event.clientY}px`)
+      }
+      window.addEventListener('hashchange', animate)
+      window.addEventListener('pointerdown', rememberPress)
+      return () => {
+        window.removeEventListener('hashchange', animate)
+        window.removeEventListener('pointerdown', rememberPress)
+      }
     },
     () => window.location.hash,
   )

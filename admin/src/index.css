@@ -781,6 +781,43 @@ input[role='switch']:checked::before {
   color: var(--ink-soft);
 }
 
+/* Page changes */
+
+:root {
+  --pressed-x: 50vw;
+  --pressed-y: 50vh;
+}
+
+::view-transition-group(*) {
+  animation-duration: 450ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html:has(.room)::view-transition-old(root) {
+  animation: none;
+}
+
+html:has(.room)::view-transition-new(root) {
+  animation: room-open 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes room-open {
+  from {
+    clip-path: circle(0 at var(--pressed-x) var(--pressed-y));
+  }
+  to {
+    clip-path: circle(150vmax at var(--pressed-x) var(--pressed-y));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 /* Call room */
 
 .room {

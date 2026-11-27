@@ -55,15 +55,32 @@ const json = (method: string, body: unknown): RequestInit => ({
 
 export const fetchOptions = () => request<Options>('/api/options')
 
-export const fetchAgents = () => request<AgentConfig[]>('/api/agents')
+// What the server last returned, so a page draws at once while it asks again and the page change animates between two whole pages.
+const loaded = new Map<string, AgentConfig>()
 
-export const fetchAgent = (id: string) => request<AgentConfig>(`/api/agents/${id}`)
+const remember = (agent: AgentConfig) => {
+  loaded.set(agent.id, agent)
+  return agent
+}
 
-export const createAgent = (agent: NewAgent) => request<AgentConfig>('/api/agents', json('POST', agent))
+const rememberAll = (agents: AgentConfig[]) => {
+  loaded.clear()
+  return agents.map(remember)
+}
 
-export const saveAgent = (agent: AgentConfig) => request<AgentConfig>(`/api/agents/${agent.id}`, json('PUT', agent))
+export const loadedAgents = () => (loaded.size ? [...loaded.values()] : undefined)
 
-export const deleteAgent = (id: string) => request<AgentConfig[]>(`/api/agents/${id}`, { method: 'DELETE' })
+export const loadedAgent = (id: string) => loaded.get(id)
+
+export const fetchAgents = () => request<AgentConfig[]>('/api/agents').then(rememberAll)
+
+export const fetchAgent = (id: string) => request<AgentConfig>(`/api/agents/${id}`).then(remember)
+
+export const createAgent = (agent: NewAgent) => request<AgentConfig>('/api/agents', json('POST', agent)).then(remember)
+
+export const saveAgent = (agent: AgentConfig) => request<AgentConfig>(`/api/agents/${agent.id}`, json('PUT', agent)).then(remember)
+
+export const deleteAgent = (id: string) => request<AgentConfig[]>(`/api/agents/${id}`, { method: 'DELETE' }).then(rememberAll)
 
 export const startCall = (id: string) => request<CallAccess>(`/api/agents/${id}/calls`, { method: 'POST' })
 

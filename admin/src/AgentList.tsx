@@ -1,6 +1,6 @@
 import { Pencil, Phone, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { fetchAgents, voiceName, type AgentConfig, type Options } from './api'
+import { fetchAgents, loadedAgents, voiceName, type AgentConfig, type Options } from './api'
 import { Avatar } from './Avatar'
 import { DeleteAgentDialog } from './DeleteAgentDialog'
 import { NewAgentDialog } from './NewAgentDialog'
@@ -11,7 +11,7 @@ const CONSOLE_COMMAND = 'uv run -m livekit.agents console agent.py'
 type Dialog = { kind: 'none' } | { kind: 'create' } | { kind: 'delete'; agent: AgentConfig }
 
 export function AgentList({ options }: { options: Options }) {
-  const [agents, setAgents] = useState<AgentConfig[]>()
+  const [agents, setAgents] = useState(loadedAgents)
   const [error, setError] = useState<string>()
   const [dialog, setDialog] = useState<Dialog>({ kind: 'none' })
   const close = () => setDialog({ kind: 'none' })
@@ -49,7 +49,7 @@ export function AgentList({ options }: { options: Options }) {
       <ul className="agents">
         {agents?.map((agent) => (
           <li key={agent.id} className="agent-row">
-            <Avatar name={agent.name} tone="agent" />
+            <Avatar name={agent.name} tone="agent" agentId={agent.id} />
             <div className="agent-summary">
               <a href={agentHref(agent.id)} className="agent-name">
                 {agent.name}

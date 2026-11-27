@@ -1,6 +1,6 @@
 import { ArrowLeft, Phone, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { fetchAgent, saveAgent, type AgentConfig, type Options, type ToolName } from './api'
+import { fetchAgent, loadedAgent, saveAgent, type AgentConfig, type Options, type ToolName } from './api'
 import { Avatar } from './Avatar'
 import { DeleteAgentDialog } from './DeleteAgentDialog'
 import { agentsHref, callHref } from './route'
@@ -9,8 +9,8 @@ import { VoicePicker } from './VoicePicker'
 type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'failed'; message: string }
 
 export function AgentEditor({ agentId, options }: { agentId: string; options: Options }) {
-  const [saved, setSaved] = useState<AgentConfig>()
-  const [agent, setAgent] = useState<AgentConfig>()
+  const [saved, setSaved] = useState(() => loadedAgent(agentId))
+  const [agent, setAgent] = useState(() => loadedAgent(agentId))
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [deleting, setDeleting] = useState(false)
 
@@ -55,7 +55,7 @@ export function AgentEditor({ agentId, options }: { agentId: string; options: Op
         Agents
       </a>
       <div className="page-head">
-        <Avatar name={saved.name} tone="agent" size="large" />
+        <Avatar name={saved.name} tone="agent" size="large" agentId={saved.id} />
         <h1>{saved.name}</h1>
         <button type="button" className="quiet" onClick={() => setDeleting(true)}>
           <Trash2 aria-hidden="true" size={16} />
