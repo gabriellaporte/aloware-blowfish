@@ -11,6 +11,7 @@
     "start": "node src/server.ts",
     "configure-number": "node --env-file=.env scripts/configure-number.ts",
     "call": "node --env-file=.env scripts/call-phone.ts",
+    "simulate": "node --env-file=.env scripts/simulate-call.ts",
     "bench": "node --env-file=.env scripts/bench-ttft.ts",
     "typecheck": "tsc",
     "lint": "eslint .",
