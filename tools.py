@@ -25,7 +25,7 @@ async def check_availability(context: RunContext[CallState], day: str) -> str:
         day: The day to check, as YYYY-MM-DD.
     """
     requested = _parse(date.fromisoformat, day)
-    slots = context.userdata.clinic.free_slots(requested)
+    slots = context.userdata.clinic.free_slots(requested, now=local_now())
     if not slots:
         return f"No open times on {requested:%A %Y-%m-%d}."
     return f"Open times on {requested:%A %Y-%m-%d}: {', '.join(f'{slot:%H:%M}' for slot in slots)}."
@@ -37,7 +37,7 @@ async def book_appointment(context: RunContext[CallState], patient_name: str, ph
 
     Args:
         patient_name: The patient's full name.
-        phone: The caller's phone number, digits only.
+        phone: The caller's phone number with its area code, digits only.
         day: The day of the visit, as YYYY-MM-DD.
         start_time: The start time, as HH:MM in 24-hour time.
     """

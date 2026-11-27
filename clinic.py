@@ -5,7 +5,9 @@ from zoneinfo import ZoneInfo
 OPENING_HOUR = 9
 CLOSING_HOUR = 17
 LUNCH_HOUR = 12
-MIN_PHONE_DIGITS = 7
+# A US number with its area code; longer ones carry a country code, up to the E.164 limit.
+MIN_PHONE_DIGITS = 10
+MAX_PHONE_DIGITS = 15
 # The diary keeps the clinic's wall-clock times, wherever the agent runs; Docker containers run on UTC.
 TIMEZONE = ZoneInfo("America/New_York")
 
@@ -27,28 +29,36 @@ class Clinic:
     def __init__(self, booked: list[Appointment] | None = None) -> None:
         self._appointments = {appointment.starts_at: appointment for appointment in booked or []}
 
-    def free_slots(self, day: date) -> list[time]:
+    def free_slots(self, day: date, now: datetime) -> list[time]:
         if day.weekday() >= 5:
             return []
-        return [slot for slot in _visit_hours() if datetime.combine(day, slot) not in self._appointments]
+        return [slot for slot in _visit_hours() if self._is_free(datetime.combine(day, slot), now)]
 
     def book(self, patient: str, phone: str, starts_at: datetime, now: datetime) -> Appointment:
         if not patient.strip():
             raise BookingRefused("I need the patient's name to book.")
-        if sum(character.isdigit() for character in phone) < MIN_PHONE_DIGITS:
-            raise BookingRefused("I need a full phone number to book.")
+        digits = _digits(phone)
+        if not MIN_PHONE_DIGITS <= len(digits) <= MAX_PHONE_DIGITS:
+            raise BookingRefused(f"I need a full phone number with the area code; I heard {len(digits)} digits.")
         if starts_at <= now:
             raise BookingRefused("That time has already passed.")
-        if starts_at.time() not in self.free_slots(starts_at.date()):
+        if starts_at.time() not in self.free_slots(starts_at.date(), now):
             raise BookingRefused("That time isn't available.")
 
-        appointment = Appointment(patient.strip(), phone, starts_at)
+        appointment = Appointment(patient.strip(), digits, starts_at)
         self._appointments[starts_at] = appointment
         return appointment
+
+    def _is_free(self, starts_at: datetime, now: datetime) -> bool:
+        return starts_at > now and starts_at not in self._appointments
 
 
 def _visit_hours() -> list[time]:
     return [time(hour) for hour in range(OPENING_HOUR, CLOSING_HOUR) if hour != LUNCH_HOUR]
+
+
+def _digits(phone: str) -> str:
+    return "".join(character for character in phone if character.isdigit())
 
 
 def sample_clinic(today: date) -> Clinic:
