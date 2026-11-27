@@ -71,7 +71,7 @@ async function waitUntil(condition: () => boolean, what: string): Promise<void> 
   }
 }
 
-const speeches = await Promise.all(SCRIPT.map(callerSpeech));
+const lines = await Promise.all(SCRIPT.map(async (text) => ({ text, speech: await callerSpeech(text) })));
 const signature = twilio.getExpectedTwilioSignature(config.twilioAuthToken, `wss://${config.publicHost}${MEDIA_STREAM_PATH}`, {});
 const socket = new WebSocket(`ws://localhost:${config.port}${MEDIA_STREAM_PATH}`, { headers: { 'x-twilio-signature': signature } });
 const send = (event: object) => socket.send(JSON.stringify({ ...event, streamSid }));
@@ -114,7 +114,7 @@ const agentIsQuiet = () => agentAudioBytes > 0 && Date.now() > playbackEndsAt + 
 const results: { caller: string; firstAudioMs: number }[] = [];
 
 await waitUntil(agentIsQuiet, 'the greeting');
-for (const [index, speech] of speeches.entries()) {
+for (const { text, speech } of lines) {
   outgoing = Array.from({ length: Math.ceil(speech.length / FRAME_BYTES) }, (_, frame) =>
     speech.subarray(frame * FRAME_BYTES, (frame + 1) * FRAME_BYTES),
   );
@@ -122,7 +122,7 @@ for (const [index, speech] of speeches.entries()) {
   const stoppedSpeakingAt = Date.now();
   const bytesBefore = agentAudioBytes;
   await waitUntil(() => agentAudioBytes > bytesBefore, 'the agent to answer');
-  results.push({ caller: SCRIPT[index] ?? '', firstAudioMs: Date.now() - stoppedSpeakingAt });
+  results.push({ caller: text, firstAudioMs: Date.now() - stoppedSpeakingAt });
   await waitUntil(agentIsQuiet, 'the agent to finish');
 }
 
@@ -131,7 +131,7 @@ send({ event: 'stop', stop: { callSid } });
 socket.close();
 await sleep(500);
 
-console.log(`Simulated call ${callSid}: caller stops speaking -> first agent audio reaches the "phone"\n`);
+console.log(`Simulated call ${callSid}: end of the caller's clip -> first agent audio reaches the "phone"\n`);
 for (const { caller, firstAudioMs } of results) console.log(`${String(firstAudioMs).padStart(6)} ms  ${caller}`);
 
 const journal = readFileSync(join(config.callsDir, `${callSid}.jsonl`), 'utf8').trim().split('\n');
