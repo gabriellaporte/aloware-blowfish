@@ -21,14 +21,18 @@ const LISTEN_URL = `wss://api.deepgram.com/v2/listen?${new URLSearchParams({
 
 const HANDSHAKE_TIMEOUT_MS = 5_000;
 
-const messageSchema = z.discriminatedUnion('type', [
-  z.object({
-    type: z.literal('TurnInfo'),
-    event: z.enum(['Update', 'StartOfTurn', 'EagerEndOfTurn', 'TurnResumed', 'EndOfTurn']),
-    transcript: z.string(),
-    words: z.array(z.object({ end: z.number() })),
-    trigger: z.string().optional(),
-  }),
+// Only an EndOfTurn says what ended it: the model, a silence timeout, or a forced end.
+const endOfTurnSchema = z.object({
+  type: z.literal('TurnInfo'),
+  event: z.literal('EndOfTurn'),
+  transcript: z.string(),
+  words: z.array(z.object({ end: z.number() })),
+  trigger: z.string(),
+});
+
+const messageSchema = z.union([
+  endOfTurnSchema,
+  z.object({ type: z.literal('TurnInfo'), event: z.enum(['Update', 'StartOfTurn', 'EagerEndOfTurn', 'TurnResumed']) }),
   z.object({ type: z.literal('Connected') }),
   z.object({ type: z.literal('Error'), code: z.string(), description: z.string() }),
 ]);
@@ -53,7 +57,7 @@ export function deepgramTranscriber(apiKey: string): OpenTranscriber {
       }
       const message = parsed.data;
       if (message.type === 'Error') log.error({ code: message.code, description: message.description }, 'Deepgram reported an error');
-      else if (message.type === 'TurnInfo') deliverTurn(message, listener);
+      else if (message.type === 'TurnInfo' && message.event === 'EndOfTurn') deliverTurn(message, listener);
     });
     socket.on('error', (error) => {
       if (!closedByCall) log.error({ err: error }, 'Deepgram connection failed');
@@ -78,10 +82,7 @@ export function deepgramTranscriber(apiKey: string): OpenTranscriber {
   };
 }
 
-type TurnInfo = Extract<z.infer<typeof messageSchema>, { type: 'TurnInfo' }>;
-
-export function deliverTurn(message: TurnInfo, listener: TranscriptListener): void {
+export function deliverTurn(message: z.infer<typeof endOfTurnSchema>, listener: TranscriptListener): void {
   const lastWord = message.words.at(-1);
-  if (message.event !== 'EndOfTurn' || !lastWord) return;
-  listener.hearTurn(message.transcript, lastWord.end, message.trigger ?? 'model');
+  if (lastWord) listener.hearTurn(message.transcript, lastWord.end, message.trigger);
 }
