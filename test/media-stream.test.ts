@@ -59,8 +59,7 @@ describe('media stream', () => {
     socket.send(startFrame(callSid));
     socket.send(JSON.stringify({ event: 'media', streamSid: 'MZ123', media: { track: 'inbound', payload: 'f39/fw==' } }));
     await vi.waitFor(() => expect(fakes.listener).toBeDefined());
-    fakes.listener?.hearSegment('Hi.', 0.1);
-    fakes.listener?.hearEndOfSpeech('speech_final');
+    fakes.listener?.hearTurn('Hi.', 0.1, 'model');
     await vi.waitFor(() => expect(sent.at(-1)).toEqual({ event: 'mark', streamSid: 'MZ123', mark: { name: 'turn-1' } }));
     socket.send(JSON.stringify({ event: 'mark', streamSid: 'MZ123', mark: { name: 'turn-1' } }));
     socket.terminate();

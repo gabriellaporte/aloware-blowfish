@@ -5,18 +5,15 @@ import { sentencesOf } from '../agent/sentences.ts';
 import type { Voice } from '../speech/elevenlabs.ts';
 import { Reply, type TurnRecord } from './reply.ts';
 
-export type EndOfSpeech = 'speech_final' | 'utterance_end';
-
 export interface CallerTurn {
   index: number;
   text: string;
-  endedBy: EndOfSpeech;
+  endedBy: string;
   transcriptLatencyMs: number;
 }
 
 export interface TranscriptListener {
-  hearSegment(text: string, endSeconds: number): void;
-  hearEndOfSpeech(endedBy: EndOfSpeech): void;
+  hearTurn(text: string, lastWordEndSeconds: number, endedBy: string): void;
 }
 
 export interface CallDependencies {
@@ -35,8 +32,6 @@ export class Call implements TranscriptListener {
   readonly #dependencies: CallDependencies;
   readonly #now: () => number;
   #audioStartedAt: number | undefined;
-  #segments: string[] = [];
-  #lastWordEndSeconds = 0;
   #turnCount = 0;
   readonly #history: ChatMessage[] = [];
   #unanswered: string[] = [];
@@ -58,24 +53,17 @@ export class Call implements TranscriptListener {
     this.#audioStartedAt ??= this.#now();
   }
 
-  hearSegment(text: string, endSeconds: number): void {
-    if (!text) return;
-    this.#segments.push(text);
-    this.#lastWordEndSeconds = endSeconds;
-  }
+  hearTurn(text: string, lastWordEndSeconds: number, endedBy: string): void {
+    if (this.#hungUp || !text || this.#audioStartedAt === undefined) return;
 
-  hearEndOfSpeech(endedBy: EndOfSpeech): void {
-    if (this.#hungUp || this.#segments.length === 0 || this.#audioStartedAt === undefined) return;
-
-    const lastWordEndedAt = this.#audioStartedAt + this.#lastWordEndSeconds * 1000;
+    const lastWordEndedAt = this.#audioStartedAt + lastWordEndSeconds * 1000;
     this.#turnCount += 1;
     const turn: CallerTurn = {
       index: this.#turnCount,
-      text: this.#segments.join(' '),
+      text,
       endedBy,
       transcriptLatencyMs: Math.round(this.#now() - lastWordEndedAt),
     };
-    this.#segments = [];
     this.#unanswered.push(turn.text);
     this.#dependencies.onCallerTurn(turn);
     void this.#respond(turn, lastWordEndedAt);

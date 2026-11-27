@@ -1,51 +1,36 @@
 import { describe, expect, it, vi } from 'vitest';
-import { deliverTranscript } from '../src/speech/deepgram.ts';
+import { deliverTurn } from '../src/speech/deepgram.ts';
 
-function listener() {
-  return { hearSegment: vi.fn(), hearEndOfSpeech: vi.fn() };
+type Event = 'Update' | 'StartOfTurn' | 'EagerEndOfTurn' | 'TurnResumed' | 'EndOfTurn';
+
+function turnInfo(event: Event, transcript: string, wordEnds: number[], trigger?: string) {
+  return { type: 'TurnInfo' as const, event, transcript, words: wordEnds.map((end) => ({ end })), trigger };
 }
 
-function results(transcript: string, flags: { is_final: boolean; speech_final: boolean }, wordEnds: number[] = []) {
-  return {
-    type: 'Results' as const,
-    ...flags,
-    channel: { alternatives: [{ transcript, words: wordEnds.map((end) => ({ end })) }] },
-  };
-}
+describe('deliverTurn', () => {
+  it('hands over a finished turn with the end time of its last word', () => {
+    const listener = { hearTurn: vi.fn() };
 
-describe('deliverTranscript', () => {
-  it('ignores interim guesses', () => {
-    const target = listener();
+    deliverTurn(turnInfo('EndOfTurn', 'What are your hours?', [2.1, 2.6], 'model'), listener);
 
-    deliverTranscript(results('I wanted to', { is_final: false, speech_final: false }, [0.9]), target);
-
-    expect(target.hearSegment).not.toHaveBeenCalled();
-    expect(target.hearEndOfSpeech).not.toHaveBeenCalled();
+    expect(listener.hearTurn).toHaveBeenCalledWith('What are your hours?', 2.6, 'model');
   });
 
-  it('passes a final segment with the end time of its last word', () => {
-    const target = listener();
+  it('ignores a turn still in progress', () => {
+    const listener = { hearTurn: vi.fn() };
 
-    deliverTranscript(results('Uh, sorry.', { is_final: true, speech_final: false }, [0.4, 1.2]), target);
+    for (const event of ['Update', 'StartOfTurn', 'EagerEndOfTurn', 'TurnResumed'] as const) {
+      deliverTurn(turnInfo(event, 'What are', [2.1]), listener);
+    }
 
-    expect(target.hearSegment).toHaveBeenCalledWith('Uh, sorry.', 1.2);
-    expect(target.hearEndOfSpeech).not.toHaveBeenCalled();
+    expect(listener.hearTurn).not.toHaveBeenCalled();
   });
 
-  it('ends the turn after the segment when Deepgram detects the end of speech', () => {
-    const target = listener();
+  it('ignores a turn that ended without words', () => {
+    const listener = { hearTurn: vi.fn() };
 
-    deliverTranscript(results('What are your hours?', { is_final: true, speech_final: true }, [2.1, 2.6]), target);
+    deliverTurn(turnInfo('EndOfTurn', '', [], 'timeout'), listener);
 
-    expect(target.hearSegment).toHaveBeenCalledWith('What are your hours?', 2.6);
-    expect(target.hearEndOfSpeech).toHaveBeenCalledWith('speech_final');
-  });
-
-  it('ends the turn on an utterance end message', () => {
-    const target = listener();
-
-    deliverTranscript({ type: 'UtteranceEnd' }, target);
-
-    expect(target.hearEndOfSpeech).toHaveBeenCalledWith('utterance_end');
+    expect(listener.hearTurn).not.toHaveBeenCalled();
   });
 });

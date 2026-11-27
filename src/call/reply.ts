@@ -1,5 +1,5 @@
 import type { ChatMessage } from '../agent/openai.ts';
-import type { CallerTurn, EndOfSpeech } from './call.ts';
+import type { CallerTurn } from './call.ts';
 
 const MULAW_BYTES_PER_MS = 8;
 
@@ -16,7 +16,7 @@ export interface TurnRecord {
   index: number;
   caller: string;
   agent: string;
-  endedBy: EndOfSpeech;
+  endedBy: string;
   stagesMs: StageTimings;
 }
 

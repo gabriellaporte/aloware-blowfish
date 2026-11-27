@@ -6,7 +6,7 @@ import { CallJournal } from '../src/call/call-journal.ts';
 import type { TurnRecord } from '../src/call/reply.ts';
 
 function turn(index: number, total: number | undefined): TurnRecord {
-  return { index, caller: 'Hi.', agent: 'Hello there.', endedBy: 'speech_final', stagesMs: { transcript: 300, total } };
+  return { index, caller: 'Hi.', agent: 'Hello there.', endedBy: 'model', stagesMs: { transcript: 300, total } };
 }
 
 describe('CallJournal', () => {
