@@ -139,6 +139,11 @@ button.danger {
   border-color: var(--danger);
 }
 
+button.danger:hover {
+  background: #8f1016;
+  border-color: #8f1016;
+}
+
 .icon-button {
   flex: none;
   width: 2.6rem;
@@ -445,6 +450,54 @@ textarea {
 .savebar button.quiet,
 .savebar button.danger {
   margin-left: auto;
+}
+
+/* Dialogs */
+
+.modal {
+  width: min(32rem, calc(100vw - 2rem));
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 24px 64px rgb(12 34 33 / 0.35);
+}
+
+.modal[open] {
+  animation: rise 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.modal::backdrop {
+  background: rgb(12 34 33 / 0.55);
+}
+
+.modal-body {
+  padding: 1.5rem;
+}
+
+.modal-body h2 {
+  font-size: 1.3rem;
+  margin-bottom: 1.25rem;
+}
+
+.modal-body > p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.98);
+  }
 }
 
 /* Voice picker */

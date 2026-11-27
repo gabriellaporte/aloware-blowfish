@@ -1,14 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { deleteAgent, fetchAgent, saveAgent, type AgentConfig, type Options, type ToolName } from './api'
+import { fetchAgent, saveAgent, type AgentConfig, type Options, type ToolName } from './api'
 import { Avatar } from './Avatar'
+import { DeleteAgentDialog } from './DeleteAgentDialog'
 import { agentsHref, callHref } from './route'
 import { VoicePicker } from './VoicePicker'
 
-type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'confirm-delete' } | { kind: 'failed'; message: string }
+type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'failed'; message: string }
 
 export function AgentEditor({ agentId, options }: { agentId: string; options: Options }) {
   const [agent, setAgent] = useState<AgentConfig>()
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     fetchAgent(agentId)
@@ -32,15 +34,6 @@ export function AgentEditor({ agentId, options }: { agentId: string; options: Op
     try {
       setAgent(await saveAgent(agent))
       setStatus({ kind: 'saved' })
-    } catch (error) {
-      setStatus({ kind: 'failed', message: (error as Error).message })
-    }
-  }
-
-  const remove = async () => {
-    try {
-      await deleteAgent(agent.id)
-      window.location.hash = agentsHref
     } catch (error) {
       setStatus({ kind: 'failed', message: (error as Error).message })
     }
@@ -108,16 +101,20 @@ export function AgentEditor({ agentId, options }: { agentId: string; options: Op
         <button disabled={status.kind === 'saving'}>{status.kind === 'saving' ? 'Saving…' : 'Save'}</button>
         {status.kind === 'saved' && <span role="status">Saved. The next call uses it.</span>}
         {status.kind === 'failed' && <span role="alert">{status.message}</span>}
-        {status.kind === 'confirm-delete' ? (
-          <button type="button" className="danger" onClick={remove}>
-            Delete {agent.name} for good
-          </button>
-        ) : (
-          <button type="button" className="quiet" onClick={() => setStatus({ kind: 'confirm-delete' })}>
-            Delete agent
-          </button>
-        )}
+        <button type="button" className="quiet" onClick={() => setDeleting(true)}>
+          Delete agent
+        </button>
       </footer>
+
+      {deleting && (
+        <DeleteAgentDialog
+          agent={agent}
+          onClose={() => setDeleting(false)}
+          onDeleted={() => {
+            window.location.hash = agentsHref
+          }}
+        />
+      )}
     </form>
   )
 }

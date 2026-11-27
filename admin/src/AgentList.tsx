@@ -1,6 +1,8 @@
+import { Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createAgent, fetchAgents, type AgentConfig, type Options } from './api'
 import { Avatar } from './Avatar'
+import { DeleteAgentDialog } from './DeleteAgentDialog'
 import { agentHref, callHref } from './route'
 
 const CONSOLE_COMMAND = 'uv run -m livekit.agents console agent.py'
@@ -9,6 +11,7 @@ export function AgentList({ options }: { options: Options }) {
   const [agents, setAgents] = useState<AgentConfig[]>()
   const [error, setError] = useState<string>()
   const [creating, setCreating] = useState(false)
+  const [deleting, setDeleting] = useState<AgentConfig>()
 
   useEffect(() => {
     fetchAgents()
@@ -63,10 +66,29 @@ export function AgentList({ options }: { options: Options }) {
                   Call
                 </a>
               )}
+              <button
+                className="quiet icon-button"
+                aria-label={`Delete ${agent.name}`}
+                title={agents.length === 1 ? 'Keep at least one agent' : `Delete ${agent.name}`}
+                disabled={agents.length === 1}
+                onClick={() => setDeleting(agent)}
+              >
+                <Trash2 aria-hidden="true" size={18} />
+              </button>
             </div>
           </li>
         ))}
       </ul>
+      {deleting && (
+        <DeleteAgentDialog
+          agent={deleting}
+          onClose={() => setDeleting(undefined)}
+          onDeleted={(remaining) => {
+            setAgents(remaining)
+            setDeleting(undefined)
+          }}
+        />
+      )}
     </>
   )
 }
