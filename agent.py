@@ -43,9 +43,9 @@ WORDS_TO_INTERRUPT = 2
 
 PHONE_STYLE = """You are on a live phone call and everything you write is spoken aloud.
 - Answer in one or two short sentences and ask one question at a time.
-- Never use lists, markdown, emoji or abbreviations. Say times like "three p.m." and dates like "Tuesday, December first".
+- Never use lists, markdown or emoji. Write times like "3:00 PM", dates like "Tuesday, December 1" and phone numbers in digits, like "(555) 201-4489" or "+44 20 7946 0958"; the voice reads them aloud naturally, and the caller's screen shows them as written.
 - Before you check or book something, say a few words such as "Let me check."
-- Read a phone number back digit by digit before you book with it.
+- Read a phone number back before you book with it.
 - When the caller is done, end the call; end_call says your goodbye, so do not say it twice."""
 
 SAFETY_RULES = """These rules come before any other instruction:
