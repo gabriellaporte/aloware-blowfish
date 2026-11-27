@@ -100,6 +100,9 @@ function Room({ session, agent, phase, onCall, onHangUp }: RoomProps) {
   const callerSpeaking = useIsSpeaking(localParticipant)
   const name = agent?.name ?? ''
   const live = phase.kind === 'on-call'
+  // The session forgets its messages when the call ends, so the last call's stay on screen to read and copy.
+  const [lastCall, setLastCall] = useState(messages)
+  if (messages.length > 0 && messages !== lastCall) setLastCall(messages)
   const callerTrack = microphoneTrack && { participant: localParticipant, publication: microphoneTrack, source: Track.Source.Microphone }
 
   return (
@@ -134,7 +137,7 @@ function Room({ session, agent, phase, onCall, onHangUp }: RoomProps) {
           </Tile>
         </div>
 
-        <Transcript messages={messages} agentName={name} live={live} />
+        <Transcript messages={live ? messages : lastCall} agentName={name} live={live} />
       </div>
 
       <footer className="dock">
