@@ -30,6 +30,7 @@ To use the admin page with this option, run `docker compose up admin` next to it
 - **Tools.** `check_availability`, `book_appointment` and `transfer_to_staff`. Each one can be switched off in the admin, and the model only sees the ones that are on. The diary is generated fresh for each call from today's date, with some slots already taken, so the demo works on any day.
 - **Guardrails.** The clinic refuses bookings with no name, a short phone number, a past time or a taken slot, and Riley reads the refusal to the caller. The prompt keeps her from giving medical advice, sends emergencies to 911, never shares other patients' details and steers off-topic talk back to the clinic. These rules sit after the editable instructions and are not editable, so an operator cannot remove them by accident.
 - **Sounding like a phone call.** Short answers, one question at a time, times said the way people say them ("two p.m."), a few words before each lookup so there is no dead air, and no lists or markdown that would sound odd when spoken.
+- **Trying it without a microphone.** `uv run scripts/simulate_call.py` plays a scripted booking call, and `uv run scripts/simulate_call.py guardrails` asks for medication advice and another patient's visit, then for a person.
 - **Config.** `data/config.json`, validated with Pydantic. The agent reads it at the start of every call, so a change needs no restart.
 
 ### Decisions
@@ -37,6 +38,7 @@ To use the admin page with this option, run `docker compose up admin` next to it
 - **No database.** The admin API and the agent share one JSON file, as the brief allows. Saving writes a temporary file and renames it, so a call that starts mid-save never reads half a file.
 - **OpenAI by default.** The STT, LLM and TTS all run on one OpenAI key, so anyone can try it. LiveKit Inference is an option in the admin and needs no extra key beyond the LiveKit project.
 - **Speech providers in one table.** `speech.py` maps each provider to its STT, TTS and voices. A new one, such as Deepgram with its own key, is one entry.
+- **The clinic keeps New York time.** The diary, the booking check and the date in the prompt use the clinic's clock, not the machine's, so a container on UTC or a reviewer in another zone gets the same answers.
 - **`gpt-4.1-mini` for the LLM.** It made the right tool calls in every scripted run and starts answering in about 0.6 s.
 
 ## Bonus: latency
@@ -60,10 +62,6 @@ What I learned:
 - LiveKit Inference is about as fast as a direct Deepgram key, so there is no reason to ask reviewers for another account.
 - The TTS style instructions cost about 0.2 s per reply, so I removed them.
 - About 0.6 s is the end-of-turn wait (silence detection plus the turn detector). That is the next stage to tune, but cutting it too far makes the agent talk over people who pause mid-sentence.
-
-## What I like about LiveKit
-
-<!-- Gabriel: rewrite in your own words before sending. -->
 
 ## With more time
 
