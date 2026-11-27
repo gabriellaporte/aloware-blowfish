@@ -57,6 +57,7 @@ export const fetchOptions = () => request<Options>('/api/options')
 
 // What the server last returned, so a page draws at once while it asks again and the page change animates between two whole pages.
 const loaded = new Map<string, AgentConfig>()
+let loadedWholeList = false
 
 const remember = (agent: AgentConfig) => {
   loaded.set(agent.id, agent)
@@ -65,10 +66,11 @@ const remember = (agent: AgentConfig) => {
 
 const rememberAll = (agents: AgentConfig[]) => {
   loaded.clear()
+  loadedWholeList = true
   return agents.map(remember)
 }
 
-export const loadedAgents = () => (loaded.size ? [...loaded.values()] : undefined)
+export const loadedAgents = () => (loadedWholeList ? [...loaded.values()] : undefined)
 
 export const loadedAgent = (id: string) => loaded.get(id)
 
