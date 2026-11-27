@@ -38,8 +38,8 @@ TROUBLE_AUDIO = Path(__file__).parent / "assets" / "technical-trouble.wav"
 TROUBLE_LINE = "I'm sorry, we're having technical trouble on our end. Please call us back in a few minutes. Goodbye."
 SILENCE_CHECKS = 2
 SECONDS_BETWEEN_SILENCE_CHECKS = 10
-# A cough, line noise or a "yeah" while the agent talks should not cut it off mid-sentence.
-WORDS_TO_INTERRUPT = 2
+# A cough or line noise has no words, so it no longer cuts the agent off; a one-word answer still does.
+WORDS_TO_INTERRUPT = 1
 
 PHONE_STYLE = """You are on a live phone call and everything you write is spoken aloud.
 - Answer in one or two short sentences and ask one question at a time.
