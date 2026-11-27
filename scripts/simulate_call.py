@@ -6,9 +6,11 @@ exchanges audio with it in real time, so the whole voice pipeline runs without a
 
 import asyncio
 import hashlib
+import statistics
 import struct
 import sys
 import time
+from collections import defaultdict
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -54,6 +56,7 @@ class Line:
         self.playback_ends_at = 0.0
         self.first_agent_audio_at: float | None = None
         self.agent_listening = asyncio.Event()
+        self.stages_ms: defaultdict[str, list[float]] = defaultdict(list)
 
     def send(self, message: pb.AgentSessionMessage) -> None:
         data = message.SerializeToString()
@@ -106,8 +109,9 @@ class Line:
         elif message := event.get("conversationItemAdded", {}).get("item", {}).get("message"):
             text = " ".join(part.get("text", "") for part in message.get("content", []))
             print(f"  {message.get('role', '').removeprefix('CHAT_ROLE_').lower():>9}: {text}")
-            if metrics := message.get("metrics"):
-                print(f"{'':>13}{metrics}")
+            for stage in ("endOfTurnDelay", "transcriptionDelay", "llmNodeTtft", "ttsNodeTtfb"):
+                if stage in message.get("metrics", {}):
+                    self.stages_ms[stage].append(message["metrics"][stage] * 1000)
         elif tools := event.get("functionToolsExecuted"):
             for call in tools.get("functionCalls", []):
                 print(f"{'tool':>11}: {call.get('name')}({call.get('arguments')})")
@@ -131,8 +135,16 @@ async def run_call(line: Line, speeches: list[bytes]) -> None:
         line.first_agent_audio_at = None
         while line.first_agent_audio_at is None:
             await asyncio.sleep(0.01)
-        print(f"{'':>13}caller waited {round((line.first_agent_audio_at - stopped_speaking_at) * 1000)} ms after: {text}")
+        waited_ms = (line.first_agent_audio_at - stopped_speaking_at) * 1000
+        line.stages_ms["callerWaited"].append(waited_ms)
+        print(f"{'':>13}caller waited {round(waited_ms)} ms after: {text}")
         await line.until_agent_done()
+
+
+def print_summary(stages_ms: dict[str, list[float]]) -> None:
+    print(f"\n{'stage':<20}{'median':>8}{'max':>8}  (ms)")
+    for stage, values in stages_ms.items():
+        print(f"{stage:<20}{round(statistics.median(values)):>8}{round(max(values)):>8}")
 
 
 async def main() -> None:
@@ -151,6 +163,7 @@ async def main() -> None:
     tasks = [asyncio.create_task(line.stream_caller_audio()), asyncio.create_task(line.receive(reader))]
     try:
         await asyncio.wait_for(run_call(line, speeches), timeout=120)
+        print_summary(line.stages_ms)
     finally:
         for task in tasks:
             task.cancel()
