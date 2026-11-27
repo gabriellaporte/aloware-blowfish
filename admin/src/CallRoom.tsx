@@ -12,13 +12,20 @@ import {
   type UseSessionReturn,
 } from '@livekit/components-react'
 import { TokenSource, Track } from 'livekit-client'
-import { ArrowLeft, Check, Copy, Mic, MicOff, Phone, PhoneOff } from 'lucide-react'
+import { ArrowLeft, Check, Copy, Mic, MicOff, Pencil, Phone, PhoneOff } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { fetchAgent, loadedAgent, startCall, type AgentConfig } from './api'
 import { Avatar } from './Avatar'
-import { agentHref, agentsHref } from './route'
+import { agentHref, agentsHref, withTransition } from './route'
 
-type Phase = { kind: 'ready' } | { kind: 'on-call'; startedAt: number } | { kind: 'ended'; seconds: number; problem?: string }
+type Phase =
+  | { kind: 'ready' }
+  | { kind: 'on-call'; startedAt: number }
+  | { kind: 'ended'; startedAt: number; seconds: number; hungUpBy: 'caller' | 'agent' }
+  | { kind: 'failed'; problem: string }
+
+type Message = UseSessionMessagesReturn['messages'][number]
+type Turn = { id: string; fromCaller: boolean; text: string }
 
 const COPIED_FOR_MS = 1500
 
@@ -50,21 +57,31 @@ export function CallRoom({ agentId }: { agentId: string }) {
   useEffect(() => {
     fetchAgent(agentId)
       .then(setAgent)
-      .catch((error: Error) => setPhase({ kind: 'ended', seconds: 0, problem: error.message }))
+      .catch((error: Error) => setPhase({ kind: 'failed', problem: error.message }))
   }, [agentId])
 
-  const end = (problem?: string) => {
-    setPhase((current) => (current.kind === 'on-call' ? { kind: 'ended', seconds: (Date.now() - current.startedAt) / 1000, problem } : current))
+  const wasConnected = useRef(false)
+  const end = (hungUpBy: 'caller' | 'agent') => {
+    wasConnected.current = false
+    withTransition(() =>
+      setPhase((current) =>
+        current.kind === 'on-call' ? { kind: 'ended', startedAt: current.startedAt, seconds: (Date.now() - current.startedAt) / 1000, hungUpBy } : current,
+      ),
+    )
+    void session.end()
+  }
+
+  const fail = (problem: string) => {
+    setPhase({ kind: 'failed', problem })
     void session.end()
   }
 
   // The agent hangs up by deleting the room, which disconnects the caller.
-  const wasConnected = useRef(false)
   useEffect(() => {
     if (session.isConnected) wasConnected.current = true
     else if (wasConnected.current) {
       wasConnected.current = false
-      end()
+      end('agent')
     }
   })
 
@@ -73,13 +90,13 @@ export function CallRoom({ agentId }: { agentId: string }) {
     try {
       await session.start({ tracks: { microphone: { enabled: true } } })
     } catch (error) {
-      end(error instanceof DOMException && error.name === 'NotAllowedError' ? MICROPHONE_BLOCKED : (error as Error).message)
+      fail(error instanceof DOMException && error.name === 'NotAllowedError' ? MICROPHONE_BLOCKED : (error as Error).message)
     }
   }
 
   return (
     <SessionProvider session={session}>
-      <Room session={session} agent={agent} phase={phase} onCall={call} onHangUp={() => end()} />
+      <Room session={session} agent={agent} phase={phase} onCall={call} onHangUp={() => end('caller')} />
     </SessionProvider>
   )
 }
@@ -104,6 +121,8 @@ function Room({ session, agent, phase, onCall, onHangUp }: RoomProps) {
   const [lastCall, setLastCall] = useState(messages)
   if (messages.length > 0 && messages !== lastCall) setLastCall(messages)
   const callerTrack = microphoneTrack && { participant: localParticipant, publication: microphoneTrack, source: Track.Source.Microphone }
+
+  if (phase.kind === 'ended') return <CallSummary agent={agent} phase={phase} turns={turnsOf(lastCall)} onCall={onCall} />
 
   return (
     <div className="room" data-phase={phase.kind}>
@@ -137,7 +156,11 @@ function Room({ session, agent, phase, onCall, onHangUp }: RoomProps) {
           </Tile>
         </div>
 
-        <Transcript messages={live ? messages : lastCall} agentName={name} live={live} />
+        <Transcript
+          turns={turnsOf(live ? messages : lastCall)}
+          agentName={name}
+          emptyText={live ? `${name} will greet you as soon as the call connects.` : `What you and ${name} say shows up here.`}
+        />
       </div>
 
       <footer className="dock">
@@ -159,10 +182,10 @@ function Room({ session, agent, phase, onCall, onHangUp }: RoomProps) {
           </>
         ) : (
           <>
-            {phase.kind === 'ended' && (phase.problem ? <p role="alert">{phase.problem}</p> : <p>Call ended after {formatDuration(phase.seconds)}.</p>)}
+            {phase.kind === 'failed' && <p role="alert">{phase.problem}</p>}
             <button className="call-button" onClick={onCall} disabled={!agent}>
               <Phone aria-hidden="true" size={20} />
-              {phase.kind === 'ended' ? 'Call again' : `Call ${name}`}
+              {phase.kind === 'failed' ? 'Call again' : `Call ${name}`}
             </button>
           </>
         )}
@@ -171,23 +194,87 @@ function Room({ session, agent, phase, onCall, onHangUp }: RoomProps) {
   )
 }
 
-interface TranscriptProps {
-  messages: UseSessionMessagesReturn['messages']
-  agentName: string
-  live: boolean
+interface SummaryProps {
+  agent?: AgentConfig
+  phase: Extract<Phase, { kind: 'ended' }>
+  turns: Turn[]
+  onCall: () => void
 }
 
-function Transcript({ messages, agentName, live }: TranscriptProps) {
+function CallSummary({ agent, phase, turns, onCall }: SummaryProps) {
+  const name = agent?.name ?? ''
+  return (
+    <div className="summary">
+      <header className="room-head">
+        <a href={agentsHref} className="back">
+          <ArrowLeft aria-hidden="true" size={16} />
+          Agents
+        </a>
+      </header>
+      <div className="summary-body">
+        <section className="summary-card" aria-labelledby="summary-title">
+          <Avatar name={name} tone="agent" size="large" agentId={agent?.id} />
+          <h1 id="summary-title">Thanks for calling {name}</h1>
+          <p>{phase.hungUpBy === 'agent' ? `${name} said goodbye and hung up.` : 'You hung up.'}</p>
+          <dl className="summary-stats">
+            <div>
+              <dt>Duration</dt>
+              <dd>{formatDuration(phase.seconds)}</dd>
+            </div>
+            <div>
+              <dt>Started</dt>
+              <dd>{new Date(phase.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</dd>
+            </div>
+            <div>
+              <dt>Turns</dt>
+              <dd>{turns.length}</dd>
+            </div>
+          </dl>
+          <div className="summary-actions">
+            <button className="call-button" onClick={onCall} disabled={!agent}>
+              <Phone aria-hidden="true" size={20} />
+              Call again
+            </button>
+            {agent && (
+              <a href={agentHref(agent.id)} className="button secondary">
+                <Pencil aria-hidden="true" size={16} />
+                Edit {name}
+              </a>
+            )}
+          </div>
+        </section>
+        <Transcript turns={turns} agentName={name} emptyText="Nothing was said on this call." />
+      </div>
+    </div>
+  )
+}
+
+// A caller who pauses mid-sentence arrives as several messages; one bubble per turn reads like the conversation it was.
+function turnsOf(messages: Message[]): Turn[] {
+  return messages.reduce<Turn[]>((turns, message) => {
+    const fromCaller = message.type === 'userTranscript'
+    const last = turns.at(-1)
+    if (last?.fromCaller === fromCaller) return [...turns.slice(0, -1), { ...last, text: `${last.text} ${message.message}` }]
+    return [...turns, { id: message.id, fromCaller, text: message.message }]
+  }, [])
+}
+
+interface TranscriptProps {
+  turns: Turn[]
+  agentName: string
+  emptyText: string
+}
+
+function Transcript({ turns, agentName, emptyText }: TranscriptProps) {
   const [copied, setCopied] = useState(false)
   const end = useRef<HTMLLIElement>(null)
-  const speaker = (message: TranscriptProps['messages'][number]) => (message.type === 'userTranscript' ? 'Caller' : agentName)
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
-  }, [messages])
+  }, [turns.length])
 
   const copy = async () => {
-    await navigator.clipboard.writeText(messages.map((message) => `${speaker(message)}: ${message.message}`).join('\n'))
+    await navigator.clipboard.writeText(turns.map((turn) => `${turn.fromCaller ? 'Caller' : agentName}: ${turn.text}`).join('\n'))
     setCopied(true)
     setTimeout(() => setCopied(false), COPIED_FOR_MS)
   }
@@ -199,20 +286,18 @@ function Transcript({ messages, agentName, live }: TranscriptProps) {
         <button
           className="quiet icon-button"
           onClick={copy}
-          disabled={messages.length === 0}
+          disabled={turns.length === 0}
           aria-label="Copy transcript"
-          data-tooltip={copied ? 'Copied' : messages.length === 0 ? 'Nothing to copy yet' : 'Copy transcript'}
+          data-tooltip={copied ? 'Copied' : turns.length === 0 ? 'Nothing to copy yet' : 'Copy transcript'}
         >
           {copied ? <Check aria-hidden="true" size={16} /> : <Copy aria-hidden="true" size={16} />}
         </button>
       </header>
       <ol className="transcript" aria-live="polite">
-        {messages.length === 0 && (
-          <li className="transcript-empty">{live ? `${agentName} will greet you as soon as the call connects.` : `What you and ${agentName} say shows up here.`}</li>
-        )}
-        {messages.map((message) => (
-          <li key={message.id} className={message.type === 'userTranscript' ? 'from-caller' : 'from-agent'}>
-            {message.message}
+        {turns.length === 0 && <li className="transcript-empty">{emptyText}</li>}
+        {turns.map((turn) => (
+          <li key={turn.id} className={turn.fromCaller ? 'from-caller' : 'from-agent'}>
+            {turn.text}
           </li>
         ))}
         <li ref={end} />
