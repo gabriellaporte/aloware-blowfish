@@ -1,16 +1,18 @@
 import {
+  BarVisualizer,
   RoomAudioRenderer,
   SessionProvider,
   useAgent,
   useIsSpeaking,
+  useLocalParticipant,
   useSession,
   useSessionMessages,
   useTrackToggle,
   type UseSessionReturn,
 } from '@livekit/components-react'
 import { TokenSource, Track } from 'livekit-client'
-import { ArrowLeft } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, Mic, MicOff, Phone, PhoneOff } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { fetchAgent, startCall, type AgentConfig } from './api'
 import { Avatar } from './Avatar'
 import { agentHref, agentsHref } from './route'
@@ -72,94 +74,133 @@ export function CallRoom({ agentId }: { agentId: string }) {
     }
   }
 
-  const name = agent?.name ?? '…'
+  return (
+    <SessionProvider session={session}>
+      <Room session={session} agent={agent} phase={phase} onCall={call} onHangUp={() => end()} />
+    </SessionProvider>
+  )
+}
+
+interface RoomProps {
+  session: UseSessionReturn
+  agent?: AgentConfig
+  phase: Phase
+  onCall: () => void
+  onHangUp: () => void
+}
+
+function Room({ session, agent, phase, onCall, onHangUp }: RoomProps) {
+  const agentSession = useAgent(session)
+  const { messages } = useSessionMessages(session)
+  const microphone = useTrackToggle({ source: Track.Source.Microphone })
+  const { localParticipant, microphoneTrack } = useLocalParticipant()
+  const callerSpeaking = useIsSpeaking(localParticipant)
+  const transcriptEnd = useRef<HTMLLIElement>(null)
+  const name = agent?.name ?? ''
+  const live = phase.kind === 'on-call'
+  const callerTrack = microphoneTrack && { participant: localParticipant, publication: microphoneTrack, source: Track.Source.Microphone }
+
+  useEffect(() => {
+    transcriptEnd.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+  }, [messages])
 
   return (
-    <div className="room">
+    <div className="room" data-phase={phase.kind}>
+      <RoomAudioRenderer />
       <header className="room-head">
         <a href={agentsHref} className="back">
           <ArrowLeft aria-hidden="true" size={16} />
           Agents
         </a>
-        <span>Call with {name}</span>
-        {phase.kind === 'on-call' && <Timer since={phase.startedAt} />}
-      </header>
-      <SessionProvider session={session}>
+        <h1>Call with {name}</h1>
         {phase.kind === 'on-call' ? (
-          <ActiveCall session={session} agentName={name} onHangUp={() => end()} />
+          <Timer since={phase.startedAt} />
         ) : (
-          <div className="stage">
-            <figure>
-              <Avatar name="You" tone="caller" size="large" />
-              <figcaption>You</figcaption>
-            </figure>
-            <div className="stage-middle">
-              {phase.kind === 'ended' && phase.problem && <p role="alert">{phase.problem}</p>}
-              {phase.kind === 'ended' && !phase.problem && <p>Call ended after {formatDuration(phase.seconds)}.</p>}
-              <button className="call-button" onClick={call} disabled={!agent}>
-                {phase.kind === 'ended' ? 'Call again' : `Call ${name}`}
-              </button>
-              {agent && (
-                <a href={agentHref(agent.id)} className="room-link">
-                  Edit {name}
-                </a>
-              )}
-            </div>
-            <figure>
-              <Avatar name={name} tone="agent" size="large" />
-              <figcaption>{name}</figcaption>
-            </figure>
-          </div>
+          agent && (
+            <a href={agentHref(agent.id)} className="room-link">
+              Edit {name}
+            </a>
+          )
         )}
-      </SessionProvider>
+      </header>
+
+      <div className="room-body">
+        <div className="tiles">
+          <Tile name="You" status={live && !microphone.enabled ? 'Muted' : undefined} muted={live && !microphone.enabled} speaking={live && callerSpeaking && microphone.enabled}>
+            <Avatar name="You" tone="caller" size="large" speaking={live && callerSpeaking && microphone.enabled} />
+            {live && callerTrack && <BarVisualizer track={callerTrack} barCount={7} options={{ minHeight: 12 }} />}
+          </Tile>
+          <Tile name={name} status={live ? AGENT_STATE_LABELS[agentSession.state] : undefined} speaking={live && agentSession.state === 'speaking'}>
+            <Avatar name={name} tone="agent" size="large" speaking={live && agentSession.state === 'speaking'} />
+            {live && <BarVisualizer state={agentSession.state} track={agentSession.microphoneTrack} barCount={7} options={{ minHeight: 12 }} />}
+          </Tile>
+        </div>
+
+        <section className="transcript-panel" aria-labelledby="transcript-title">
+          <h2 id="transcript-title">Transcript</h2>
+          <ol className="transcript" aria-live="polite">
+            {messages.length === 0 && (
+              <li className="transcript-empty">{live ? `${name} will greet you as soon as the call connects.` : `What you and ${name} say shows up here.`}</li>
+            )}
+            {messages.map((message) => (
+              <li key={message.id} className={message.type === 'userTranscript' ? 'from-caller' : 'from-agent'}>
+                {message.message}
+              </li>
+            ))}
+            <li ref={transcriptEnd} />
+          </ol>
+        </section>
+      </div>
+
+      <footer className="dock">
+        {phase.kind === 'on-call' ? (
+          <>
+            <button
+              className="round"
+              onClick={() => void microphone.toggle()}
+              aria-pressed={!microphone.enabled}
+              aria-label={microphone.enabled ? 'Mute' : 'Unmute'}
+              title={microphone.enabled ? 'Mute' : 'Unmute'}
+            >
+              {microphone.enabled ? <Mic aria-hidden="true" /> : <MicOff aria-hidden="true" />}
+            </button>
+            <button className="hang-up" onClick={onHangUp}>
+              <PhoneOff aria-hidden="true" size={20} />
+              Hang up
+            </button>
+          </>
+        ) : (
+          <>
+            {phase.kind === 'ended' && (phase.problem ? <p role="alert">{phase.problem}</p> : <p>Call ended after {formatDuration(phase.seconds)}.</p>)}
+            <button className="call-button" onClick={onCall} disabled={!agent}>
+              <Phone aria-hidden="true" size={20} />
+              {phase.kind === 'ended' ? 'Call again' : `Call ${name}`}
+            </button>
+          </>
+        )}
+      </footer>
     </div>
   )
 }
 
-function ActiveCall({ session, agentName, onHangUp }: { session: UseSessionReturn; agentName: string; onHangUp: () => void }) {
-  const agent = useAgent(session)
-  const { messages } = useSessionMessages(session)
-  const microphone = useTrackToggle({ source: Track.Source.Microphone })
-  const callerSpeaking = useIsSpeaking(session.room.localParticipant)
-  const transcriptEnd = useRef<HTMLLIElement>(null)
+interface TileProps {
+  name: string
+  status?: string
+  speaking: boolean
+  muted?: boolean
+  children: ReactNode
+}
 
-  useEffect(() => {
-    transcriptEnd.current?.scrollIntoView({ block: 'end' })
-  }, [messages])
-
+function Tile({ name, status, speaking, muted = false, children }: TileProps) {
   return (
-    <>
-      <RoomAudioRenderer />
-      <div className="stage">
-        <figure>
-          <Avatar name="You" tone="caller" size="large" speaking={callerSpeaking && microphone.enabled} />
-          <figcaption>{microphone.enabled ? 'You' : 'You · muted'}</figcaption>
-        </figure>
-        <ol className="transcript" aria-live="polite">
-          {messages.length === 0 && <li className="transcript-empty">{agentName} will greet you as soon as the call connects.</li>}
-          {messages.map((message) => (
-            <li key={message.id} className={message.type === 'userTranscript' ? 'from-caller' : 'from-agent'}>
-              {message.message}
-            </li>
-          ))}
-          <li ref={transcriptEnd} />
-        </ol>
-        <figure>
-          <Avatar name={agentName} tone="agent" size="large" speaking={agent.state === 'speaking'} />
-          <figcaption>
-            {agentName} · {AGENT_STATE_LABELS[agent.state] ?? agent.state}
-          </figcaption>
-        </figure>
-      </div>
-      <div className="controls">
-        <button className="control" onClick={() => void microphone.toggle()} aria-pressed={!microphone.enabled}>
-          {microphone.enabled ? 'Mute' : 'Unmute'}
-        </button>
-        <button className="control hang-up" onClick={onHangUp}>
-          Hang up
-        </button>
-      </div>
-    </>
+    <figure className="tile" data-speaking={speaking}>
+      <div className="tile-stage">{children}</div>
+      <figcaption>
+        {muted && <MicOff aria-hidden="true" size={14} />}
+        <span>{name}</span>
+        {status && <small>{status}</small>}
+      </figcaption>
+    </figure>
   )
 }
 
@@ -171,7 +212,12 @@ function Timer({ since }: { since: number }) {
     return () => clearInterval(interval)
   }, [])
 
-  return <span className="timer">{formatDuration((now - since) / 1000)}</span>
+  return (
+    <span className="timer">
+      <span className="live-dot" aria-hidden="true" />
+      {formatDuration((now - since) / 1000)}
+    </span>
+  )
 }
 
 const formatDuration = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
