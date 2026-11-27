@@ -20,7 +20,7 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/), which in
 
 1. Copy `.env.example` to `.env` and fill in `OPENAI_API_KEY`.
 2. Run `uv sync`.
-3. Run `uv run -m livekit.agents console agent.py` and talk. The console always calls the first agent in the list.
+3. Run `uv run -m livekit.agents console agent.py` and talk. The console always calls the first agent in the list, and without LiveKit keys it speaks with an OpenAI voice.
 
 To use the admin page with this option, run `docker compose up admin` next to it and open http://localhost:8340. Without Docker: `uv run uvicorn admin_api:app --port 8340` in one terminal and `npm install && npm run dev` inside `admin/` in another (needs Node 22), then open the address Vite prints.
 
@@ -41,7 +41,7 @@ To use the admin page with this option, run `docker compose up admin` next to it
 - **The first message is its own field.** It is spoken word for word as the call connects, with no model call, so the caller hears it at once and it always says the same thing.
 - **No database.** The admin API and the agent share one JSON file, as the brief allows. Saving writes a temporary file and renames it, so a call that starts mid-save never reads half a file, and the API saves one edit at a time.
 - **One worker, many agents.** A single worker serves every agent and reads the agent's settings when a call starts, instead of one worker per agent. That keeps "edit, then call again" instant.
-- **OpenAI by default.** The STT, LLM and TTS all run on one OpenAI key, so anyone can try it. LiveKit Inference, with Cartesia or Deepgram voices, is an option in the admin and needs no extra key beyond the LiveKit project. Cartesia sounds the most natural, so it comes first in the voice picker.
+- **Deepgram's Asteria by default, OpenAI underneath.** Riley speaks with Deepgram's Aura-2 Asteria through LiveKit Inference, the fastest voice I measured. A call uses only providers whose keys are set, so with just an OpenAI key every stage runs on OpenAI. Cartesia sounds the most natural and comes first in the voice picker; OpenAI comes last.
 - **Speech providers in one table.** `providers.py` maps each provider to its STT, TTS and voices, and wraps them in LiveKit's fallback adapters. A new one, such as Deepgram with its own key, is one entry.
 - **My own `end_call` tool.** LiveKit's `EndCallTool` lets the caller's next words cut its goodbye short, and in testing a trailing "Bye." ended the call in silence. Mine takes the goodbye as an argument and plays it without interruptions before closing the session.
 - **The clinic keeps New York time.** The diary, the booking check and the date in the prompt use the clinic's clock, not the machine's, so a container on UTC or a reviewer in another zone gets the same answers.
