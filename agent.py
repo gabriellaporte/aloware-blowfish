@@ -15,6 +15,7 @@ load_dotenv()
 logger = logging.getLogger("receptionist")
 
 LLM_MODEL = "gpt-4.1-mini"
+AGENT_NAME = "receptionist"
 
 PHONE_STYLE = """You are on a live phone call and everything you write is spoken aloud.
 - Answer in one or two short sentences and ask one question at a time.
@@ -101,7 +102,7 @@ def prewarm(process: JobProcess) -> None:
 server = AgentServer(setup_fnc=prewarm)
 
 
-@server.rtc_session()
+@server.rtc_session(agent_name=AGENT_NAME)
 async def entrypoint(ctx: JobContext) -> None:
     config = load_config()
     speech = SPEECH_PROVIDERS[config.speech]

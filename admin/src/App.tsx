@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { fetchConfig, fetchOptions, saveConfig, type AgentConfig, type Options, type ToolName } from './api'
+import { CallPanel } from './CallPanel'
 
 type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'failed'; message: string }
 
@@ -50,7 +51,12 @@ export default function App() {
   return (
     <main>
       <h1>Receptionist</h1>
-      <p className="hint">Changes apply from the next call.</p>
+      <ol className="hint">
+        <li>Edit the receptionist below and press Save.</li>
+        <li>{options.browser_calls ? 'Press "Call the receptionist" and talk through your microphone.' : 'Start a call in a terminal: uv run -m livekit.agents console agent.py'}</li>
+        <li>Each call reads the saved settings when it starts, so hang up and call again to hear a change.</li>
+      </ol>
+      {options.browser_calls && <CallPanel />}
       <form onSubmit={submit}>
         <label>
           Name

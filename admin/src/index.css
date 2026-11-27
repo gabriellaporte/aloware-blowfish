@@ -78,3 +78,10 @@ button {
 [role='alert'] {
   color: #b00020;
 }
+
+.call {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}

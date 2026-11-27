@@ -20,6 +20,12 @@ export interface SpeechOption {
 export interface Options {
   speech: SpeechOption[]
   tools: { name: ToolName; description: string }[]
+  browser_calls: boolean
+}
+
+export interface CallAccess {
+  url: string
+  token: string
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -38,3 +44,5 @@ export const saveConfig = (config: AgentConfig) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(config),
   })
+
+export const startCall = () => request<CallAccess>('/api/calls', { method: 'POST' })
