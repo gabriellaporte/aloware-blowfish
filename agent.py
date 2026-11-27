@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from dotenv import load_dotenv
-from livekit.agents import Agent, AgentServer, AgentSession, JobContext, JobProcess, RunContext, ToolError, cli, function_tool
+from livekit.agents import Agent, AgentServer, AgentSession, ConversationItemAddedEvent, JobContext, JobProcess, RunContext, ToolError, cli, function_tool
 from livekit.plugins import openai, silero
 
 from clinic import BookingRefused, Clinic, sample_clinic
@@ -113,6 +113,11 @@ async def entrypoint(ctx: JobContext) -> None:
         vad=ctx.proc.userdata["vad"],
     )
     agent = Agent(instructions=instructions_for(config, datetime.now()), tools=[TOOLS[name] for name in config.tools])
+
+    @session.on("conversation_item_added")
+    def log_transcript(event: ConversationItemAddedEvent) -> None:
+        logger.info("%s: %s", event.item.role, event.item.text_content)
+
     await session.start(room=ctx.room, agent=agent)
     session.say(config.greeting)
 
