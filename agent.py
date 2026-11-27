@@ -6,6 +6,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from livekit.agents import (
     Agent,
+    AgentFalseInterruptionEvent,
     AgentServer,
     AgentSession,
     ChatMessage,
@@ -37,6 +38,8 @@ TROUBLE_AUDIO = Path(__file__).parent / "assets" / "technical-trouble.wav"
 TROUBLE_LINE = "I'm sorry, we're having technical trouble on our end. Please call us back in a few minutes. Goodbye."
 SILENCE_CHECKS = 2
 SECONDS_BETWEEN_SILENCE_CHECKS = 10
+# A cough, line noise or a "yeah" while the agent talks should not cut it off mid-sentence.
+WORDS_TO_INTERRUPT = 2
 
 PHONE_STYLE = """You are on a live phone call and everything you write is spoken aloud.
 - Answer in one or two short sentences and ask one question at a time.
@@ -75,6 +78,7 @@ async def entrypoint(ctx: JobContext) -> None:
         llm=language_model(),
         tts=speaker_for(config.speech, config.voice),
         vad=ctx.proc.userdata["vad"],
+        turn_handling={"interruption": {"min_words": WORDS_TO_INTERRUPT}},
     )
     agent = Agent(
         instructions=instructions_for(config, local_now()),
@@ -88,6 +92,10 @@ async def entrypoint(ctx: JobContext) -> None:
     def log_transcript(event: ConversationItemAddedEvent) -> None:
         if isinstance(event.item, ChatMessage):
             logger.info("%s: %s", event.item.role, event.item.text_content)
+
+    @session.on("agent_false_interruption")
+    def log_false_interruption(event: AgentFalseInterruptionEvent) -> None:
+        logger.info("a sound from the caller paused the agent mid-speech (resumed: %s)", event.resumed)
 
     await session.start(room=ctx.room, agent=agent)
     session.say(config.greeting)

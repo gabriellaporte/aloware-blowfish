@@ -45,6 +45,7 @@ To use the admin page with this option, run `docker compose up admin` next to it
 - **Speech providers in one table.** `providers.py` maps each provider to its STT, TTS and voices, and wraps them in LiveKit's fallback adapters. A new one, such as Deepgram with its own key, is one entry.
 - **My own `end_call` tool.** LiveKit's `EndCallTool` lets the caller's next words cut its goodbye short, and in testing a trailing "Bye." ended the call in silence. Mine takes the goodbye as an argument and plays it without interruptions before closing the session.
 - **The clinic keeps New York time.** The diary, the booking check and the date in the prompt use the clinic's clock, not the machine's, so a container on UTC or a reviewer in another zone gets the same answers.
+- **Two words to interrupt.** A caller can cut Riley off, but a cough, line noise or a lone "yeah" no longer stops her mid-sentence. In a test call with a noisy microphone, three of her four replies were cut off before; none were after.
 - **`gpt-4.1-mini` for the LLM.** It made the right tool calls in every scripted run and starts answering in about 0.6 s.
 
 ## Bonus: latency
