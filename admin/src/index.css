@@ -1017,11 +1017,30 @@ html:has(.room)::view-transition-new(root) {
   background: var(--deep);
 }
 
+.transcript-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.6rem 0 1.1rem;
+}
+
 .transcript-panel h2 {
-  margin: 0;
-  padding: 1rem 1.1rem 0.25rem;
   font-size: 0.95rem;
   color: #d7e2df;
+}
+
+.transcript-panel [data-tooltip]::after {
+  top: calc(100% + 0.5rem);
+  bottom: auto;
+}
+
+.transcript-panel button.quiet {
+  color: #b9c9c6;
+}
+
+.transcript-panel button.quiet:hover:not(:disabled) {
+  background: var(--teal);
+  color: #fff;
 }
 
 .transcript {

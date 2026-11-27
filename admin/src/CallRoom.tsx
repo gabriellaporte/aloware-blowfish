@@ -8,16 +8,19 @@ import {
   useSession,
   useSessionMessages,
   useTrackToggle,
+  type UseSessionMessagesReturn,
   type UseSessionReturn,
 } from '@livekit/components-react'
 import { TokenSource, Track } from 'livekit-client'
-import { ArrowLeft, Mic, MicOff, Phone, PhoneOff } from 'lucide-react'
+import { ArrowLeft, Check, Copy, Mic, MicOff, Phone, PhoneOff } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { fetchAgent, loadedAgent, startCall, type AgentConfig } from './api'
 import { Avatar } from './Avatar'
 import { agentHref, agentsHref } from './route'
 
 type Phase = { kind: 'ready' } | { kind: 'on-call'; startedAt: number } | { kind: 'ended'; seconds: number; problem?: string }
+
+const COPIED_FOR_MS = 1500
 
 const MICROPHONE_BLOCKED = 'The browser blocked the microphone. Allow it in the address bar and call again.'
 
@@ -95,14 +98,9 @@ function Room({ session, agent, phase, onCall, onHangUp }: RoomProps) {
   const microphone = useTrackToggle({ source: Track.Source.Microphone })
   const { localParticipant, microphoneTrack } = useLocalParticipant()
   const callerSpeaking = useIsSpeaking(localParticipant)
-  const transcriptEnd = useRef<HTMLLIElement>(null)
   const name = agent?.name ?? ''
   const live = phase.kind === 'on-call'
   const callerTrack = microphoneTrack && { participant: localParticipant, publication: microphoneTrack, source: Track.Source.Microphone }
-
-  useEffect(() => {
-    transcriptEnd.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
-  }, [messages])
 
   return (
     <div className="room" data-phase={phase.kind}>
@@ -136,20 +134,7 @@ function Room({ session, agent, phase, onCall, onHangUp }: RoomProps) {
           </Tile>
         </div>
 
-        <section className="transcript-panel" aria-labelledby="transcript-title">
-          <h2 id="transcript-title">Transcript</h2>
-          <ol className="transcript" aria-live="polite">
-            {messages.length === 0 && (
-              <li className="transcript-empty">{live ? `${name} will greet you as soon as the call connects.` : `What you and ${name} say shows up here.`}</li>
-            )}
-            {messages.map((message) => (
-              <li key={message.id} className={message.type === 'userTranscript' ? 'from-caller' : 'from-agent'}>
-                {message.message}
-              </li>
-            ))}
-            <li ref={transcriptEnd} />
-          </ol>
-        </section>
+        <Transcript messages={messages} agentName={name} live={live} />
       </div>
 
       <footer className="dock">
@@ -180,6 +165,56 @@ function Room({ session, agent, phase, onCall, onHangUp }: RoomProps) {
         )}
       </footer>
     </div>
+  )
+}
+
+interface TranscriptProps {
+  messages: UseSessionMessagesReturn['messages']
+  agentName: string
+  live: boolean
+}
+
+function Transcript({ messages, agentName, live }: TranscriptProps) {
+  const [copied, setCopied] = useState(false)
+  const end = useRef<HTMLLIElement>(null)
+  const speaker = (message: TranscriptProps['messages'][number]) => (message.type === 'userTranscript' ? 'Caller' : agentName)
+
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+  }, [messages])
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(messages.map((message) => `${speaker(message)}: ${message.message}`).join('\n'))
+    setCopied(true)
+    setTimeout(() => setCopied(false), COPIED_FOR_MS)
+  }
+
+  return (
+    <section className="transcript-panel" aria-labelledby="transcript-title">
+      <header>
+        <h2 id="transcript-title">Transcript</h2>
+        <button
+          className="quiet icon-button"
+          onClick={copy}
+          disabled={messages.length === 0}
+          aria-label="Copy transcript"
+          data-tooltip={copied ? 'Copied' : messages.length === 0 ? 'Nothing to copy yet' : 'Copy transcript'}
+        >
+          {copied ? <Check aria-hidden="true" size={16} /> : <Copy aria-hidden="true" size={16} />}
+        </button>
+      </header>
+      <ol className="transcript" aria-live="polite">
+        {messages.length === 0 && (
+          <li className="transcript-empty">{live ? `${agentName} will greet you as soon as the call connects.` : `What you and ${agentName} say shows up here.`}</li>
+        )}
+        {messages.map((message) => (
+          <li key={message.id} className={message.type === 'userTranscript' ? 'from-caller' : 'from-agent'}>
+            {message.message}
+          </li>
+        ))}
+        <li ref={end} />
+      </ol>
+    </section>
   )
 }
 
