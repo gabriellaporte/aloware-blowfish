@@ -72,6 +72,7 @@ export function VoicePicker({ id, speech, value, onChange }: Props) {
 
   const label = (choice: VoiceChoice) => `${voiceName(choice.voice)} · ${speech.find((provider) => provider.name === choice.speech)?.label}`
   const previewed = open && current ? current : value
+  const previewLabel = `${preview.isPlaying(previewed) ? 'Stop' : 'Play'} a sample of ${voiceName(previewed.voice)}`
 
   return (
     <div className="voice-picker">
@@ -145,7 +146,8 @@ export function VoicePicker({ id, speech, value, onChange }: Props) {
       <button
         type="button"
         className="secondary icon-button"
-        aria-label={`${preview.isPlaying(previewed) ? 'Stop' : 'Play'} a sample of ${voiceName(previewed.voice)}`}
+        aria-label={previewLabel}
+        data-tooltip={previewLabel}
         onMouseDown={(event) => open && event.preventDefault()}
         onClick={() => preview.toggle(previewed)}
       >

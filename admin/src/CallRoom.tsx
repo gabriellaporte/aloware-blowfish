@@ -160,7 +160,7 @@ function Room({ session, agent, phase, onCall, onHangUp }: RoomProps) {
               onClick={() => void microphone.toggle()}
               aria-pressed={!microphone.enabled}
               aria-label={microphone.enabled ? 'Mute' : 'Unmute'}
-              title={microphone.enabled ? 'Mute' : 'Unmute'}
+              data-tooltip={microphone.enabled ? 'Mute' : 'Unmute'}
             >
               {microphone.enabled ? <Mic aria-hidden="true" /> : <MicOff aria-hidden="true" />}
             </button>

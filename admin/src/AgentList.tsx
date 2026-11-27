@@ -76,7 +76,7 @@ export function AgentList({ options }: { options: Options }) {
               <button
                 className="quiet icon-button"
                 aria-label={`Delete ${agent.name}`}
-                title={agents.length === 1 ? 'Keep at least one agent' : `Delete ${agent.name}`}
+                data-tooltip={agents.length === 1 ? 'Keep at least one agent' : `Delete ${agent.name}`}
                 disabled={agents.length === 1}
                 onClick={() => setDialog({ kind: 'delete', agent })}
               >
