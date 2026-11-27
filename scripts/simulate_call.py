@@ -109,7 +109,7 @@ class Line:
         elif message := event.get("conversationItemAdded", {}).get("item", {}).get("message"):
             text = " ".join(part.get("text", "") for part in message.get("content", []))
             print(f"  {message.get('role', '').removeprefix('CHAT_ROLE_').lower():>9}: {text}")
-            for stage in ("endOfTurnDelay", "transcriptionDelay", "llmNodeTtft", "ttsNodeTtfb"):
+            for stage in ("endOfTurnDelay", "transcriptionDelay", "llmNodeTtft", "ttsNodeTtfb", "e2eLatency"):
                 if stage in message.get("metrics", {}):
                     self.stages_ms[stage].append(message["metrics"][stage] * 1000)
         elif tools := event.get("functionToolsExecuted"):
