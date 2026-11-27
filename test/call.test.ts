@@ -121,8 +121,10 @@ describe('Call', () => {
     const { call, records, marks } = callAt(clock, {
       brain: {
         async *reply() {
-          clock.now += 500;
-          yield await Promise.resolve('We open at nine.');
+          clock.now += 400;
+          yield await Promise.resolve('We open');
+          clock.now += 100;
+          yield ' at nine.';
         },
       },
       voice: {
@@ -149,7 +151,7 @@ describe('Call', () => {
         caller: 'When do you open?',
         agent: 'We open at nine.',
         endedBy: 'speech_final',
-        stagesMs: { transcript: 280, brain: 500, voice: 200, playback: 150, total: 1_130 },
+        stagesMs: { transcript: 280, model: 400, sentence: 100, voice: 200, playback: 150, total: 1_130 },
       },
     ]);
   });

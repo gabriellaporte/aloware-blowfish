@@ -5,7 +5,8 @@ const MULAW_BYTES_PER_MS = 8;
 
 export interface StageTimings {
   transcript: number;
-  brain?: number;
+  model?: number;
+  sentence?: number;
   voice?: number;
   playback?: number;
   total?: number;
@@ -28,6 +29,7 @@ export class Reply {
   readonly #turn: CallerTurn;
   readonly #lastWordEndedAt: number;
   readonly #startedAt: number;
+  #firstTokenAt: number | undefined;
   #firstSentenceAt: number | undefined;
   #firstAudioAt: number | undefined;
   #firstAudioDurationMs = 0;
@@ -52,6 +54,10 @@ export class Reply {
   // A reply that reached the caller is finished once Twilio confirms playback.
   get isSettled(): boolean {
     return this.#generated && (this.#heardAt !== undefined || !this.isSpeaking);
+  }
+
+  hearFirstToken(now: number): void {
+    this.#firstTokenAt ??= now;
   }
 
   addSentence(sentence: string, now: number): void {
@@ -83,7 +89,8 @@ export class Reply {
       endedBy: this.#turn.endedBy,
       stagesMs: {
         transcript: this.#turn.transcriptLatencyMs,
-        brain: elapsed(this.#startedAt, this.#firstSentenceAt),
+        model: elapsed(this.#startedAt, this.#firstTokenAt),
+        sentence: elapsed(this.#firstTokenAt, this.#firstSentenceAt),
         voice: elapsed(this.#firstSentenceAt, this.#firstAudioAt),
         playback: elapsed(this.#firstAudioAt, this.#heardAt),
         total: elapsed(this.#lastWordEndedAt, this.#heardAt),

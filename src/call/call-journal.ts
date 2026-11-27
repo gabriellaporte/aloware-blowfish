@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { percentile } from '../metrics/percentile.ts';
 import type { StageTimings, TurnRecord } from './reply.ts';
 
-const STAGES = ['transcript', 'brain', 'voice', 'playback', 'total'] as const satisfies (keyof StageTimings)[];
+const STAGES = ['transcript', 'model', 'sentence', 'voice', 'playback', 'total'] as const satisfies (keyof StageTimings)[];
 
 type Spread = { median: number; p95: number };
 

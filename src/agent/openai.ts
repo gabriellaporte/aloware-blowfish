@@ -1,12 +1,12 @@
 import OpenAI from 'openai';
 import { RECEPTIONIST_PROMPT } from './receptionist.ts';
-import { sentencesOf } from './sentences.ts';
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
 }
 
+// The reply streams as the model writes it, in fragments of a few characters.
 export interface Brain {
   reply(history: readonly ChatMessage[], signal: AbortSignal): AsyncIterable<string>;
 }
@@ -29,14 +29,10 @@ export function openAiBrain(apiKey: string): Brain {
         },
         { signal },
       );
-      yield* sentencesOf(textOf(stream));
+      for await (const chunk of stream) {
+        const text = chunk.choices[0]?.delta.content;
+        if (text) yield text;
+      }
     },
   };
-}
-
-async function* textOf(stream: AsyncIterable<OpenAI.ChatCompletionChunk>): AsyncGenerator<string> {
-  for await (const chunk of stream) {
-    const text = chunk.choices[0]?.delta.content;
-    if (text) yield text;
-  }
 }

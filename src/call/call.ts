@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Greeting } from '../agent/greeting.ts';
 import type { Brain, ChatMessage } from '../agent/openai.ts';
+import { sentencesOf } from '../agent/sentences.ts';
 import type { Voice } from '../speech/elevenlabs.ts';
 import { Reply, type TurnRecord } from './reply.ts';
 
@@ -103,10 +104,11 @@ export class Call implements TranscriptListener {
     this.#reply = reply;
     this.#unsettled.add(reply);
     const { signal } = reply.controller;
-    const sentences = this.#dependencies.brain.reply([...this.#history, reply.question], signal);
+    const fragments = this.#dependencies.brain.reply([...this.#history, reply.question], signal);
+    const sentences = this.#recorded(reply, sentencesOf(this.#timed(reply, fragments)));
 
     try {
-      for await (const audio of this.#dependencies.voice.speak(this.#recorded(reply, sentences), signal)) {
+      for await (const audio of this.#dependencies.voice.speak(sentences, signal)) {
         if (reply.isSpeaking) {
           this.#dependencies.play(audio);
           continue;
@@ -124,6 +126,13 @@ export class Call implements TranscriptListener {
       reply.finishGenerating();
       if (this.#reply === reply) this.#reply = undefined;
       this.#settle(reply);
+    }
+  }
+
+  async *#timed(reply: Reply, fragments: AsyncIterable<string>): AsyncGenerator<string> {
+    for await (const fragment of fragments) {
+      reply.hearFirstToken(this.#now());
+      yield fragment;
     }
   }
 
