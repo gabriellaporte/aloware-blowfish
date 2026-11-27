@@ -25,8 +25,8 @@ CACHE_DIR = Path(__file__).parent.parent / ".cache"
 PROJECT_DIR = Path(__file__).parent.parent
 SCRIPT = [
     "Hi, do you have anything open on Tuesday afternoon?",
-    "Great, can you book me at three? My name is Jordan Lee and my number is five five five, one two three four.",
-    "Thanks, that's all. Bye.",
+    "Two o'clock works. My name is Jordan Lee, and my number is five five five, two zero one, four four eight nine.",
+    "Yes, that's right.", "Perfect, thanks. Bye.",
 ]
 
 
