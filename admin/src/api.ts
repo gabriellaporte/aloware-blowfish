@@ -1,5 +1,5 @@
 export type ToolName = 'check_availability' | 'book_appointment' | 'transfer_to_staff'
-export type SpeechProviderName = 'openai' | 'livekit'
+export type SpeechProviderName = 'cartesia' | 'livekit' | 'openai'
 
 export interface AgentConfig {
   id: string

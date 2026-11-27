@@ -14,7 +14,13 @@ LIVEKIT_KEYS = ("LIVEKIT_API_KEY", "LIVEKIT_API_SECRET")
 # The model starts answering in about 0.6 s; a request still silent after 2 s has stalled, so try the next one.
 LLM_ATTEMPT_SECONDS = 2.0
 
-SpeechProviderName = Literal["openai", "livekit"]
+SpeechProviderName = Literal["cartesia", "livekit", "openai"]
+# LiveKit Inference takes Cartesia voices by id; these are the English ones its docs list.
+CARTESIA_VOICES = {
+    "jacqueline": "9626c31c-bec5-4cca-baa8-f8ba9e84c8bc",
+    "blake": "a167e0f3-df7e-4d52-a9c3-f949145efdab",
+    "robyn": "f31cc6a7-c1e8-4764-980c-60a361443dd1",
+}
 
 
 def has_keys(names: tuple[str, ...]) -> bool:
@@ -34,13 +40,12 @@ class SpeechProvider:
 
 
 SPEECH_PROVIDERS: dict[SpeechProviderName, SpeechProvider] = {
-    "openai": SpeechProvider(
-        label="OpenAI",
-        voices=("alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"),
-        required_keys=OPENAI_KEYS,
-        # Without a setting, the model once heard a caller's "Bye." as Chinese.
-        listener=lambda: openai.STT(use_realtime=True, prompt="A caller speaking English to a dental clinic's front desk."),
-        speaker=lambda voice: openai.TTS(voice=voice),
+    "cartesia": SpeechProvider(
+        label="Cartesia via LiveKit Inference",
+        voices=tuple(CARTESIA_VOICES),
+        required_keys=LIVEKIT_KEYS,
+        listener=lambda: inference.STT("deepgram/nova-3"),
+        speaker=lambda voice: inference.TTS("cartesia/sonic-3", voice=CARTESIA_VOICES[voice], language="en"),
     ),
     "livekit": SpeechProvider(
         label="Deepgram via LiveKit Inference",
@@ -48,6 +53,14 @@ SPEECH_PROVIDERS: dict[SpeechProviderName, SpeechProvider] = {
         required_keys=LIVEKIT_KEYS,
         listener=lambda: inference.STT("deepgram/nova-3"),
         speaker=lambda voice: inference.TTS("deepgram/aura-2", voice=voice),
+    ),
+    "openai": SpeechProvider(
+        label="OpenAI",
+        voices=("alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"),
+        required_keys=OPENAI_KEYS,
+        # Without a setting, the model once heard a caller's "Bye." as Chinese.
+        listener=lambda: openai.STT(use_realtime=True, prompt="A caller speaking English to a dental clinic's front desk."),
+        speaker=lambda voice: openai.TTS(voice=voice),
     ),
 }
 

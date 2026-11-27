@@ -1,4 +1,4 @@
-"""Records a short sample of every voice the admin offers, so its voice picker plays them instantly and for free.
+"""Records a short sample of each voice the admin offers that has none yet, so its voice picker plays them instantly and for free.
 
 Usage: uv run -m scripts.record_voice_previews (needs both the OpenAI and the LiveKit keys)
 """
@@ -19,10 +19,13 @@ SAMPLE = "Hi, thanks for calling. How can I help you today?"
 
 
 async def record(speech: str, voice: str) -> None:
+    file = PREVIEW_DIR / f"{speech}-{voice}.mp3"
+    if file.exists():
+        return
     speaker = SPEECH_PROVIDERS[speech].speaker(voice)
     audio = rtc.combine_audio_frames([event.frame async for event in speaker.synthesize(SAMPLE)])
     samples = np.frombuffer(audio.data, dtype=np.int16).reshape(1, -1)
-    with av.open(str(PREVIEW_DIR / f"{speech}-{voice}.mp3"), "w") as container:
+    with av.open(str(file), "w") as container:
         stream = container.add_stream("libmp3lame", rate=audio.sample_rate, layout="mono")
         frame = av.AudioFrame.from_ndarray(samples, format="s16", layout="mono")
         frame.sample_rate = audio.sample_rate
