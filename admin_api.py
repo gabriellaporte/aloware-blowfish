@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from agent import AGENT_NAME, TOOLS
 from config import AgentConfig, ToolName, load_config, save_config
-from speech import SPEECH_PROVIDERS, SpeechProviderName
+from providers import SPEECH_PROVIDERS, SpeechProviderName
 
 load_dotenv()
 

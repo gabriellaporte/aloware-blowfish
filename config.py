@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from speech import SPEECH_PROVIDERS, SpeechProviderName
+from providers import SPEECH_PROVIDERS, SpeechProviderName
 
 CONFIG_FILE = Path(__file__).parent / "data" / "config.json"
 

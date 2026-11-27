@@ -37,7 +37,7 @@ To use the admin page with this option, run `docker compose up admin` next to it
 
 - **No database.** The admin API and the agent share one JSON file, as the brief allows. Saving writes a temporary file and renames it, so a call that starts mid-save never reads half a file.
 - **OpenAI by default.** The STT, LLM and TTS all run on one OpenAI key, so anyone can try it. LiveKit Inference is an option in the admin and needs no extra key beyond the LiveKit project.
-- **Speech providers in one table.** `speech.py` maps each provider to its STT, TTS and voices. A new one, such as Deepgram with its own key, is one entry.
+- **Speech providers in one table.** `providers.py` maps each provider to its STT, TTS and voices. A new one, such as Deepgram with its own key, is one entry.
 - **The clinic keeps New York time.** The diary, the booking check and the date in the prompt use the clinic's clock, not the machine's, so a container on UTC or a reviewer in another zone gets the same answers.
 - **`gpt-4.1-mini` for the LLM.** It made the right tool calls in every scripted run and starts answering in about 0.6 s.
 

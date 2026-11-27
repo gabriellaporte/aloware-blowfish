@@ -9,7 +9,7 @@ from livekit.plugins import openai, silero
 
 from clinic import BookingRefused, Clinic, local_now, sample_clinic
 from config import AgentConfig, load_config
-from speech import SPEECH_PROVIDERS
+from providers import SPEECH_PROVIDERS
 
 load_dotenv()
 logger = logging.getLogger("receptionist")
