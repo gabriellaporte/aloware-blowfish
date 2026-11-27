@@ -28,7 +28,8 @@ PROJECT_DIR = Path(__file__).parent.parent
 SCRIPT = [
     "Hi, do you have anything open on Tuesday afternoon?",
     "Two o'clock works. My name is Jordan Lee, and my number is five five five, two zero one, four four eight nine.",
-    "Yes, that's right.", "Perfect, thanks. Bye.",
+    "Yes, that's right.",
+    "Perfect, thanks. Bye.",
 ]
 
 
@@ -155,8 +156,16 @@ async def main() -> None:
     port = server.sockets[0].getsockname()[1]
     log = open(PROJECT_DIR / "agent.log", "w")
     agent = await asyncio.create_subprocess_exec(
-        sys.executable, "-m", "livekit.agents", "console", "agent.py", "--connect-addr", f"127.0.0.1:{port}",
-        cwd=PROJECT_DIR, stdout=log, stderr=log,
+        sys.executable,
+        "-m",
+        "livekit.agents",
+        "console",
+        "agent.py",
+        "--connect-addr",
+        f"127.0.0.1:{port}",
+        cwd=PROJECT_DIR,
+        stdout=log,
+        stderr=log,
     )
     reader, writer = await asyncio.wait_for(connected, timeout=60)
     line = Line(writer)
