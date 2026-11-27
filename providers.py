@@ -38,7 +38,8 @@ SPEECH_PROVIDERS: dict[SpeechProviderName, SpeechProvider] = {
         label="OpenAI (needs only the OpenAI key)",
         voices=("alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"),
         required_keys=OPENAI_KEYS,
-        listener=lambda: openai.STT(use_realtime=True),
+        # Without a setting, the model once heard a caller's "Bye." as Chinese.
+        listener=lambda: openai.STT(use_realtime=True, prompt="A caller speaking English to a dental clinic's front desk."),
         speaker=lambda voice: openai.TTS(voice=voice),
     ),
     "livekit": SpeechProvider(
