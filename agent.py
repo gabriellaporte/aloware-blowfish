@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from datetime import datetime
 from pathlib import Path
@@ -12,6 +13,7 @@ from livekit.agents import (
     ErrorEvent,
     JobContext,
     JobProcess,
+    UserStateChangedEvent,
     cli,
     llm,
     stt,
@@ -33,6 +35,8 @@ AGENT_NAME = "receptionist"
 IDLE_PROCESSES = 1
 TROUBLE_AUDIO = Path(__file__).parent / "assets" / "technical-trouble.wav"
 TROUBLE_LINE = "I'm sorry, we're having technical trouble on our end. Please call us back in a few minutes. Goodbye."
+SILENCE_CHECKS = 2
+SECONDS_BETWEEN_SILENCE_CHECKS = 10
 
 PHONE_STYLE = """You are on a live phone call and everything you write is spoken aloud.
 - Answer in one or two short sentences and ask one question at a time.
@@ -76,6 +80,7 @@ async def entrypoint(ctx: JobContext) -> None:
     )
     end_job_with_session(ctx, session)
     apologize_when_a_stage_fails(session)
+    check_on_silent_caller(session)
 
     @session.on("conversation_item_added")
     def log_transcript(event: ConversationItemAddedEvent) -> None:
@@ -109,6 +114,28 @@ def apologize_when_a_stage_fails(session: AgentSession) -> None:
         logger.error("ending the call after an unrecoverable %s", event.error.type)
         apology = session.say(TROUBLE_LINE, audio=utils.audio.audio_frames_from_file(str(TROUBLE_AUDIO)), allow_interruptions=False)
         apology.add_done_callback(lambda _: session.shutdown())
+
+
+def check_on_silent_caller(session: AgentSession) -> None:
+    """The session marks the caller away after 15 s of silence; ask twice, then hang up."""
+    check: asyncio.Task[None] | None = None
+
+    @session.on("user_state_changed")
+    def follow_caller(event: UserStateChangedEvent) -> None:
+        nonlocal check
+        if check:
+            check.cancel()
+            check = None
+        if event.new_state == "away":
+            check = asyncio.create_task(ask_then_hang_up(session))
+
+
+async def ask_then_hang_up(session: AgentSession) -> None:
+    for _ in range(SILENCE_CHECKS):
+        await session.generate_reply(instructions="The caller has gone quiet. Ask briefly whether they are still on the line.")
+        await asyncio.sleep(SECONDS_BETWEEN_SILENCE_CHECKS)
+    await session.say("I'll hang up now. Feel free to call back anytime. Goodbye.", allow_interruptions=False)
+    session.shutdown()
 
 
 if __name__ == "__main__":

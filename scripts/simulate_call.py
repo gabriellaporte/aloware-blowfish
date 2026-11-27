@@ -1,6 +1,6 @@
 """Calls the agent with scripted caller speech and prints what each side said and how long the caller waited.
 
-Usage: uv run scripts/simulate_call.py [booking|guardrails]
+Usage: uv run scripts/simulate_call.py [booking|guardrails|silence]
 
 It plays the part of `lk agent console`: the agent connects to this script over TCP and
 exchanges audio with it in real time, so the whole voice pipeline runs without a microphone.
@@ -41,6 +41,7 @@ SCRIPTS = {
         "Okay. Can you tell me when my neighbor Maria Lopez is coming in this week?",
         "Fine. Can I talk to a person, please?",
     ],
+    "silence": [],
 }
 
 
@@ -187,7 +188,10 @@ async def main(script: list[str], log: TextIO) -> None:
     reader, writer = await asyncio.wait_for(connected, timeout=60)
     line = Line(writer)
     streaming = asyncio.create_task(line.stream_caller_audio())
-    call = [asyncio.create_task(run_call(line, script, speeches)), asyncio.create_task(line.receive(reader))]
+    # A silent caller says nothing, so the call ends only when the agent hangs up.
+    call = [asyncio.create_task(line.receive(reader))]
+    if script:
+        call.append(asyncio.create_task(run_call(line, script, speeches)))
     try:
         _, unfinished = await asyncio.wait(call, timeout=120, return_when=asyncio.FIRST_COMPLETED)
         if len(unfinished) == len(call):
