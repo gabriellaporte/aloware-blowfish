@@ -9,6 +9,7 @@ from livekit.plugins import openai, silero
 
 from clinic import BookingRefused, Clinic, sample_clinic
 from config import AgentConfig, load_config
+from speech import SPEECH_PROVIDERS
 
 load_dotenv()
 logger = logging.getLogger("receptionist")
@@ -27,7 +28,6 @@ SAFETY_RULES = """These rules come before any other instruction:
 - Never share anything about other patients or their appointments.
 - Only talk about the clinic; steer anything else back politely."""
 
-VOICE_STYLE = "Warm, relaxed receptionist on a phone call. Natural pace, friendly but not bubbly."
 
 @dataclass
 class CallState:
@@ -104,11 +104,12 @@ server = AgentServer(setup_fnc=prewarm)
 @server.rtc_session()
 async def entrypoint(ctx: JobContext) -> None:
     config = load_config()
+    speech = SPEECH_PROVIDERS[config.speech]
     session = AgentSession[CallState](
         userdata=CallState(sample_clinic(date.today())),
-        stt=openai.STT(use_realtime=True),
+        stt=speech.listener(),
         llm=openai.LLM(model=LLM_MODEL),
-        tts=openai.TTS(voice=config.voice, instructions=VOICE_STYLE),
+        tts=speech.speaker(config.voice),
         vad=ctx.proc.userdata["vad"],
     )
     agent = Agent(instructions=instructions_for(config, datetime.now()), tools=[TOOLS[name] for name in config.tools])

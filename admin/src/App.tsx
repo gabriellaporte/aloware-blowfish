@@ -26,6 +26,13 @@ export default function App() {
     setStatus({ kind: 'idle' })
   }
 
+  const voices = options.speech.find((provider) => provider.name === config.speech)?.voices ?? []
+
+  const chooseSpeech = (name: string) => {
+    const provider = options.speech.find((candidate) => candidate.name === name)
+    if (provider) edit({ speech: provider.name, voice: provider.voices[0] })
+  }
+
   const toggleTool = (tool: ToolName, enabled: boolean) =>
     edit({ tools: enabled ? [...config.tools, tool] : config.tools.filter((name) => name !== tool) })
 
@@ -54,9 +61,19 @@ export default function App() {
           <textarea rows={2} value={config.greeting} onChange={(event) => edit({ greeting: event.target.value })} required />
         </label>
         <label>
+          Speech
+          <select value={config.speech} onChange={(event) => chooseSpeech(event.target.value)}>
+            {options.speech.map((provider) => (
+              <option key={provider.name} value={provider.name} disabled={!provider.configured}>
+                {provider.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
           Voice
           <select value={config.voice} onChange={(event) => edit({ voice: event.target.value })}>
-            {options.voices.map((voice) => (
+            {voices.map((voice) => (
               <option key={voice}>{voice}</option>
             ))}
           </select>

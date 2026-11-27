@@ -2,12 +2,13 @@ import os
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
-CONFIG_FILE = Path(__file__).parent / "config.json"
+from speech import SPEECH_PROVIDERS, SpeechProviderName
+
+CONFIG_FILE = Path(__file__).parent / "data" / "config.json"
 
 ToolName = Literal["check_availability", "book_appointment", "transfer_to_staff"]
-Voice = Literal["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"]
 
 
 class AgentConfig(BaseModel):
@@ -15,9 +16,16 @@ class AgentConfig(BaseModel):
 
     name: str = Field(min_length=1, max_length=40)
     greeting: str = Field(min_length=1, max_length=300)
-    voice: Voice
+    speech: SpeechProviderName
+    voice: str
     instructions: str = Field(min_length=1, max_length=4000)
     tools: list[ToolName]
+
+    @model_validator(mode="after")
+    def voice_belongs_to_speech_provider(self) -> "AgentConfig":
+        if self.voice not in SPEECH_PROVIDERS[self.speech].voices:
+            raise ValueError(f"{self.speech} has no voice named {self.voice!r}")
+        return self
 
 
 def load_config() -> AgentConfig:

@@ -1,15 +1,24 @@
 export type ToolName = 'check_availability' | 'book_appointment' | 'transfer_to_staff'
+export type SpeechProviderName = 'openai' | 'livekit'
 
 export interface AgentConfig {
   name: string
   greeting: string
+  speech: SpeechProviderName
   voice: string
   instructions: string
   tools: ToolName[]
 }
 
-export interface Options {
+export interface SpeechOption {
+  name: SpeechProviderName
+  label: string
   voices: string[]
+  configured: boolean
+}
+
+export interface Options {
+  speech: SpeechOption[]
   tools: { name: ToolName; description: string }[]
 }
 
