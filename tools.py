@@ -1,0 +1,72 @@
+"""What the agent can do during a call. Each tool reads the caller's diary from the call's state."""
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date, datetime
+
+from livekit.agents import RunContext, ToolError, function_tool
+
+from clinic import BookingRefused, Clinic, local_now
+
+logger = logging.getLogger("receptionist")
+
+
+@dataclass
+class CallState:
+    clinic: Clinic
+
+
+@function_tool
+async def check_availability(context: RunContext[CallState], day: str) -> str:
+    """Lists the open visit times on a day.
+
+    Args:
+        day: The day to check, as YYYY-MM-DD.
+    """
+    requested = _parse(date.fromisoformat, day)
+    slots = context.userdata.clinic.free_slots(requested)
+    if not slots:
+        return f"No open times on {requested:%A %Y-%m-%d}."
+    return f"Open times on {requested:%A %Y-%m-%d}: {', '.join(f'{slot:%H:%M}' for slot in slots)}."
+
+
+@function_tool
+async def book_appointment(context: RunContext[CallState], patient_name: str, phone: str, day: str, start_time: str) -> str:
+    """Books a one-hour visit once the caller has confirmed the time, their name and their phone number.
+
+    Args:
+        patient_name: The patient's full name.
+        phone: The caller's phone number, digits only.
+        day: The day of the visit, as YYYY-MM-DD.
+        start_time: The start time, as HH:MM in 24-hour time.
+    """
+    starts_at = _parse(datetime.fromisoformat, f"{day}T{start_time}")
+    try:
+        appointment = context.userdata.clinic.book(patient_name, phone, starts_at, now=local_now())
+    except BookingRefused as refusal:
+        raise ToolError(str(refusal)) from refusal
+    logger.info("booked %s", appointment)
+    return f"Booked {appointment.patient} on {appointment.starts_at:%A %Y-%m-%d at %H:%M}."
+
+
+@function_tool
+async def transfer_to_staff(reason: str) -> str:
+    """Transfers the caller to the front desk staff, when they ask for a person or need something you cannot do.
+
+    Args:
+        reason: One sentence for the staff member about why the caller needs them.
+    """
+    # A browser or console call has no phone line to transfer; on a SIP call this would move the caller to the front desk number.
+    logger.info("transfer requested: %s", reason)
+    return "The front desk has been notified. Tell the caller you are connecting them now and to hold for a moment."
+
+
+TOOLS = {tool.info.name: tool for tool in (check_availability, book_appointment, transfer_to_staff)}
+
+
+def _parse[T](parse: Callable[[str], T], value: str) -> T:
+    try:
+        return parse(value)
+    except ValueError as error:
+        raise ToolError(f"'{value}' is not in the expected format.") from error
