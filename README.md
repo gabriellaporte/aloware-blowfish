@@ -34,7 +34,7 @@ To use the admin page with this option, run `docker compose up admin` next to it
 - **Trying it without a microphone.** `uv run scripts/simulate_call.py` plays a scripted booking call, `uv run scripts/simulate_call.py guardrails` asks for medication advice and another patient's visit, then for a person, and `uv run scripts/simulate_call.py silence` says nothing at all.
 - **Several agents.** `data/agents.json` holds every agent, validated with Pydantic. A browser call names its agent in LiveKit's dispatch metadata, and the worker loads that agent when the call starts, so a change needs no restart.
 - **The admin.** A sidebar with a setup panel that shows which providers have keys, a dialog that creates an agent only once its form is finished, a voice picker you can type into with a sample of every voice, and a confirmation before deleting. `uv run -m scripts.record_voice_previews` records the samples with the same TTS models the calls use.
-- **The call room.** A page per call with both avatars, the live transcript, mute and hang-up. It uses LiveKit's React session hooks, so the connection, the agent's state and the transcript come from the SDK instead of hand-written event handling.
+- **The call room.** A page per call laid out like a video call: a tile for each side with live voice bars, the agent's state, the live transcript, mute and hang-up. It opens with a View Transition, so the agent's avatar moves from the list into its tile. It uses LiveKit's React session hooks, so the connection, the agent's state and the transcript come from the SDK instead of hand-written event handling.
 
 ### Decisions
 
