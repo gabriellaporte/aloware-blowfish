@@ -18,9 +18,9 @@ export function CallPanel() {
   const call = async () => {
     setStatus({ kind: 'connecting' })
     setAgentState('joining')
+    const room = new Room()
     try {
       const access = await startCall()
-      const room = new Room()
       room.on(RoomEvent.TrackSubscribed, (track) => {
         if (track.kind === Track.Kind.Audio) speaker.current?.append(track.attach())
       })
@@ -32,6 +32,8 @@ export function CallPanel() {
       await room.localParticipant.setMicrophoneEnabled(true)
       setStatus({ kind: 'on-call', room })
     } catch (error) {
+      room.removeAllListeners()
+      void room.disconnect()
       setStatus({ kind: 'failed', message: (error as Error).message })
     }
   }
