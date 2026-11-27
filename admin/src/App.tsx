@@ -22,7 +22,7 @@ export default function App() {
     <>
       <header className="topbar">
         <a href={agentsHref} className="brand">
-          <img src="/blowfish-on-dark.svg" alt="" width="32" height="32" />
+          <img src="/blowfish-on-dark.png" alt="" width="32" height="32" />
           <span>Blowfish</span>
         </a>
         <span className="topbar-note">Voice agents</span>
