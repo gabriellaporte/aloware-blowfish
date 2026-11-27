@@ -1,10 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Call, type CallerTurn } from '../src/call/call.ts';
+import { FakeBrain, fakeVoice, greeting, silentLog } from './support.ts';
 
 function callAt(clock: { now: number }) {
   const turns: CallerTurn[] = [];
-  const call = new Call((turn) => turns.push(turn), () => clock.now);
-  return { call, turns };
+  const played: string[] = [];
+  const brain = new FakeBrain();
+  const call = new Call(
+    { brain, voice: fakeVoice, play: (audio) => played.push(audio.toString()), onCallerTurn: (turn) => turns.push(turn), log: silentLog },
+    () => clock.now,
+  );
+  return { call, turns, played, brain };
 }
 
 describe('Call', () => {
@@ -24,8 +30,7 @@ describe('Call', () => {
   });
 
   it('starts an empty turn after each one ends', () => {
-    const clock = { now: 0 };
-    const { call, turns } = callAt(clock);
+    const { call, turns } = callAt({ now: 0 });
     call.receiveAudio();
 
     call.hearSegment('Hello?', 1);
@@ -47,5 +52,53 @@ describe('Call', () => {
     call.hearEndOfSpeech('utterance_end');
 
     expect(turns).toEqual([]);
+  });
+
+  it('greets the caller and speaks the reply to each turn', async () => {
+    const { call, played, brain } = callAt({ now: 0 });
+    call.greet(greeting);
+    call.receiveAudio();
+
+    call.hearSegment('What are your hours?', 2);
+    call.hearEndOfSpeech('speech_final');
+
+    await vi.waitFor(() => expect(played).toEqual(['greeting audio', 'Reply 1.']));
+    expect(brain.histories[0]).toEqual([
+      { role: 'assistant', content: greeting.text },
+      { role: 'user', content: 'What are your hours?' },
+    ]);
+  });
+
+  it('gives the brain everything said so far on the next turn', async () => {
+    const { call, played, brain } = callAt({ now: 0 });
+    call.greet(greeting);
+    call.receiveAudio();
+
+    call.hearSegment('What are your hours?', 2);
+    call.hearEndOfSpeech('speech_final');
+    await vi.waitFor(() => expect(played).toHaveLength(2));
+    call.hearSegment('And on Saturday?', 6);
+    call.hearEndOfSpeech('speech_final');
+    await vi.waitFor(() => expect(played).toHaveLength(3));
+
+    expect(brain.histories[1]).toEqual([
+      { role: 'assistant', content: greeting.text },
+      { role: 'user', content: 'What are your hours?' },
+      { role: 'assistant', content: 'Reply 1.' },
+      { role: 'user', content: 'And on Saturday?' },
+    ]);
+  });
+
+  it('does not reply to words Deepgram flushes after the hang-up', async () => {
+    const { call, played, brain } = callAt({ now: 0 });
+    call.receiveAudio();
+
+    call.hangUp();
+    call.hearSegment('Thanks, bye.', 1);
+    call.hearEndOfSpeech('speech_final');
+
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(brain.histories).toEqual([]);
+    expect(played).toEqual([]);
   });
 });

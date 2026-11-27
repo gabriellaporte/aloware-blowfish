@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify';
+import type { Services } from '../app.ts';
 import { z } from 'zod';
 import { Call } from '../call/call.ts';
 import type { Config } from '../config.ts';
 import { parseJsonFrame } from '../json-frame.ts';
-import type { OpenTranscriber, Transcriber } from '../speech/deepgram.ts';
+import type { Transcriber } from '../speech/deepgram.ts';
 import { requireTwilioSignature } from './signature.ts';
 
 export const MEDIA_STREAM_PATH = '/twilio/media';
@@ -17,7 +18,7 @@ const messageSchema = z.discriminatedUnion('event', [
   z.object({ event: z.literal('stop') }),
 ]);
 
-export function registerMediaStream(app: FastifyInstance, config: Config, openTranscriber: OpenTranscriber) {
+export function registerMediaStream(app: FastifyInstance, config: Config, services: Services) {
   const preValidation = requireTwilioSignature(config.twilioAuthToken, config.publicHost, 'wss');
 
   app.get(MEDIA_STREAM_PATH, { websocket: true, preValidation }, (socket, request) => {
@@ -36,9 +37,17 @@ export function registerMediaStream(app: FastifyInstance, config: Config, openTr
       const message = parsed.data;
       if (message.event === 'start') {
         log = log.child({ callSid: message.start.callSid });
-        log.info({ streamSid: message.start.streamSid }, 'Media stream started');
-        call = new Call((turn) => log.info(turn, 'Caller finished speaking'));
-        transcriber = openTranscriber(call, log);
+        const { streamSid } = message.start;
+        log.info({ streamSid }, 'Media stream started');
+        call = new Call({
+          brain: services.brain,
+          voice: services.voice,
+          play: (audio) => socket.send(JSON.stringify({ event: 'media', streamSid, media: { payload: audio.toString('base64') } })),
+          onCallerTurn: (turn) => log.info(turn, 'Caller finished speaking'),
+          log,
+        });
+        transcriber = services.openTranscriber(call, log);
+        call.greet(services.greeting);
       } else if (message.event === 'media') {
         mediaPackets += 1;
         call?.receiveAudio();
@@ -47,6 +56,7 @@ export function registerMediaStream(app: FastifyInstance, config: Config, openTr
     });
 
     socket.on('close', () => {
+      call?.hangUp();
       transcriber?.close();
       log.info({ mediaPackets }, 'Media stream ended');
     });

@@ -5,6 +5,9 @@ export interface Config {
   publicHost: string;
   twilioAuthToken: string;
   deepgramApiKey: string;
+  openAiApiKey: string;
+  elevenLabsApiKey: string;
+  elevenLabsVoiceId: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -13,6 +16,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     publicHost: loadPublicHost(env),
     twilioAuthToken: requireEnv('TWILIO_AUTH_TOKEN', env),
     deepgramApiKey: requireEnv('DEEPGRAM_API_KEY', env),
+    openAiApiKey: requireEnv('OPENAI_API_KEY', env),
+    elevenLabsApiKey: requireEnv('ELEVENLABS_API_KEY', env),
+    elevenLabsVoiceId: requireEnv('ELEVENLABS_VOICE_ID', env),
   };
 }
 

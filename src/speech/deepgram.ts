@@ -61,7 +61,7 @@ export function deepgramTranscriber(apiKey: string): OpenTranscriber {
       deliverTranscript(parsed.data, listener);
     });
     socket.on('error', (error) => {
-      if (!closedByCall) log.error({ error }, 'Deepgram connection failed');
+      if (!closedByCall) log.error({ err: error }, 'Deepgram connection failed');
     });
     socket.on('close', (code) => {
       audioWhileConnecting.length = 0;
