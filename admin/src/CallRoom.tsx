@@ -44,6 +44,7 @@ const AGENT_STATE_LABELS: Record<string, string> = {
 export function CallRoom({ agentId }: { agentId: string }) {
   const [agent, setAgent] = useState(() => loadedAgent(agentId))
   const [phase, setPhase] = useState<Phase>({ kind: 'ready' })
+  const [callNumber, setCallNumber] = useState(0)
   const tokenSource = useMemo(
     () =>
       TokenSource.custom(async () => {
@@ -86,7 +87,10 @@ export function CallRoom({ agentId }: { agentId: string }) {
   })
 
   const call = async () => {
-    setPhase({ kind: 'on-call', startedAt: Date.now() })
+    withTransition(() => {
+      setCallNumber((number) => number + 1)
+      setPhase({ kind: 'on-call', startedAt: Date.now() })
+    })
     try {
       await session.start({ tracks: { microphone: { enabled: true } } })
     } catch (error) {
@@ -96,7 +100,7 @@ export function CallRoom({ agentId }: { agentId: string }) {
 
   return (
     <SessionProvider session={session}>
-      <Room session={session} agent={agent} phase={phase} onCall={call} onHangUp={() => end('caller')} />
+      <Room key={callNumber} session={session} agent={agent} phase={phase} onCall={call} onHangUp={() => end('caller')} />
     </SessionProvider>
   )
 }
@@ -268,10 +272,11 @@ interface TranscriptProps {
 function Transcript({ turns, agentName, emptyText }: TranscriptProps) {
   const [copied, setCopied] = useState(false)
   const end = useRef<HTMLLIElement>(null)
+  const latest = turns.at(-1)?.text
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
-  }, [turns.length])
+  }, [latest])
 
   const copy = async () => {
     await navigator.clipboard.writeText(turns.map((turn) => `${turn.fromCaller ? 'Caller' : agentName}: ${turn.text}`).join('\n'))
