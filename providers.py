@@ -49,7 +49,7 @@ SPEECH_PROVIDERS: dict[SpeechProviderName, SpeechProvider] = {
     ),
     "livekit": SpeechProvider(
         label="Deepgram via LiveKit Inference",
-        voices=("thalia", "andromeda", "helena", "asteria", "apollo", "orion"),
+        voices=("andromeda", "thalia", "helena", "asteria", "apollo", "orion"),
         required_keys=LIVEKIT_KEYS,
         listener=lambda: inference.STT("deepgram/nova-3"),
         speaker=lambda voice: inference.TTS("deepgram/aura-2", voice=voice),
