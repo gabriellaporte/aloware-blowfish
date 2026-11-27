@@ -70,8 +70,8 @@ def listener_for(speech: SpeechProviderName) -> stt.STT:
 
 
 def speaker_for(speech: SpeechProviderName, voice: str) -> tts.TTS:
-    chosen, *backups = _chosen_then_backups(speech)
-    return tts.FallbackAdapter([chosen.speaker(voice), *(backup.speaker(backup.voices[0]) for backup in backups)])
+    chosen = SPEECH_PROVIDERS[speech]
+    return tts.FallbackAdapter([provider.speaker(voice if provider is chosen else provider.voices[0]) for provider in _chosen_then_backups(speech)])
 
 
 def language_model() -> llm.LLM:
@@ -82,5 +82,7 @@ def language_model() -> llm.LLM:
 
 
 def _chosen_then_backups(speech: SpeechProviderName) -> list[SpeechProvider]:
+    """Only providers with keys, so an agent set to a provider whose keys are missing still talks through another."""
     chosen = SPEECH_PROVIDERS[speech]
-    return [chosen, *(provider for provider in SPEECH_PROVIDERS.values() if provider is not chosen and provider.is_configured())]
+    in_order = [chosen, *(provider for provider in SPEECH_PROVIDERS.values() if provider is not chosen)]
+    return [provider for provider in in_order if provider.is_configured()]
