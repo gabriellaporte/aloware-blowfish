@@ -1183,6 +1183,23 @@ html:has(.room)::view-transition-new(root) {
   padding: 0.75rem 1.6rem;
 }
 
+/* Before the first call, a fading ring points at the one thing to do. */
+.room[data-phase='ready'] .call-button:not(:disabled, :focus-visible) {
+  animation: call-pulse 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes call-pulse {
+  from {
+    outline: 2px solid rgb(0 168 89 / 0.7);
+    outline-offset: 0;
+  }
+  70%,
+  to {
+    outline: 2px solid rgb(0 168 89 / 0);
+    outline-offset: 14px;
+  }
+}
+
 .round {
   width: 3.1rem;
   height: 3.1rem;
@@ -1315,7 +1332,8 @@ html:has(.summary)::view-transition-new(root) {
 
 @media (prefers-reduced-motion: reduce) {
   .live-dot,
-  .transcript li {
+  .transcript li,
+  .room[data-phase='ready'] .call-button:not(:disabled, :focus-visible) {
     animation: none;
   }
 }
