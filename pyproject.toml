@@ -5,8 +5,10 @@ description = "A phone receptionist voice agent built on LiveKit Agents"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "fastapi>=0.165.0",
     "livekit-agents[openai,silero]~=1.8",
     "python-dotenv>=1.2.4",
+    "uvicorn>=0.30",
 ]
 
 [dependency-groups]
