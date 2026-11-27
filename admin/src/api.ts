@@ -2,6 +2,7 @@ export type ToolName = 'check_availability' | 'book_appointment' | 'transfer_to_
 export type SpeechProviderName = 'openai' | 'livekit'
 
 export interface AgentConfig {
+  id: string
   name: string
   greeting: string
   speech: SpeechProviderName
@@ -10,11 +11,14 @@ export interface AgentConfig {
   tools: ToolName[]
 }
 
-export interface SpeechOption {
-  name: SpeechProviderName
+interface Choice<Name> {
+  name: Name
   label: string
-  voices: string[]
   configured: boolean
+}
+
+export interface SpeechOption extends Choice<SpeechProviderName> {
+  voices: string[]
 }
 
 export interface Options {
@@ -30,19 +34,41 @@ export interface CallAccess {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init)
-  if (!response.ok) throw new Error(`${init?.method ?? 'GET'} ${path} answered ${response.status}: ${await response.text()}`)
+  if (!response.ok) throw new Error(await problem(response))
   return (await response.json()) as T
 }
 
+async function problem(response: Response): Promise<string> {
+  const body = await response.json().catch(() => undefined)
+  if (typeof body?.detail === 'string') return body.detail
+  if (Array.isArray(body?.detail)) return body.detail.map((issue: { msg: string }) => issue.msg).join('; ')
+  return `The server answered ${response.status}.`
+}
+
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
 export const fetchOptions = () => request<Options>('/api/options')
 
-export const fetchConfig = () => request<AgentConfig>('/api/config')
+export const fetchAgents = () => request<AgentConfig[]>('/api/agents')
 
-export const saveConfig = (config: AgentConfig) =>
-  request<AgentConfig>('/api/config', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(config),
-  })
+export const fetchAgent = (id: string) => request<AgentConfig>(`/api/agents/${id}`)
 
-export const startCall = () => request<CallAccess>('/api/calls', { method: 'POST' })
+export const createAgent = () => request<AgentConfig>('/api/agents', { method: 'POST' })
+
+export const saveAgent = (agent: AgentConfig) => request<AgentConfig>(`/api/agents/${agent.id}`, json('PUT', agent))
+
+export const deleteAgent = (id: string) => request<AgentConfig[]>(`/api/agents/${id}`, { method: 'DELETE' })
+
+export const startCall = (id: string) => request<CallAccess>(`/api/agents/${id}/calls`, { method: 'POST' })
+
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join('')
