@@ -1,0 +1,16 @@
+x-app: &app
+  build: .
+  image: receptionist
+  env_file: .env
+  volumes:
+    - ./data:/app/data
+
+services:
+  admin:
+    <<: *app
+    command: uvicorn admin_api:app --host 0.0.0.0 --port 8340
+    ports:
+      - "8340:8340"
+  agent:
+    <<: *app
+    command: python -m livekit.agents start agent.py

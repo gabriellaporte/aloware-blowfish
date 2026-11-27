@@ -2,10 +2,12 @@
 
 import os
 import secrets
+from pathlib import Path
 from typing import get_args
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from livekit import api
 from pydantic import BaseModel
 
@@ -15,6 +17,7 @@ from speech import SPEECH_PROVIDERS, SpeechProviderName
 
 load_dotenv()
 
+ADMIN_BUILD = Path(__file__).parent / "admin" / "dist"
 BROWSER_CALL_ENV = ("LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET")
 
 app = FastAPI(title="Receptionist admin")
@@ -86,3 +89,7 @@ def start_call() -> CallAccess:
     )
     return CallAccess(url=os.environ["LIVEKIT_URL"], token=token)
 
+
+# Docker serves the built admin from here; in development Vite serves it and proxies /api.
+if ADMIN_BUILD.is_dir():
+    app.mount("/", StaticFiles(directory=ADMIN_BUILD, html=True))

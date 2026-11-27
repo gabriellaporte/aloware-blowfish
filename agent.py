@@ -16,6 +16,8 @@ logger = logging.getLogger("receptionist")
 
 LLM_MODEL = "gpt-4.1-mini"
 AGENT_NAME = "receptionist"
+# Production mode otherwise prewarms one process per CPU; a local demo takes one call at a time.
+IDLE_PROCESSES = 1
 
 PHONE_STYLE = """You are on a live phone call and everything you write is spoken aloud.
 - Answer in one or two short sentences and ask one question at a time.
@@ -99,7 +101,7 @@ def prewarm(process: JobProcess) -> None:
     process.userdata["vad"] = silero.VAD.load()
 
 
-server = AgentServer(setup_fnc=prewarm)
+server = AgentServer(setup_fnc=prewarm, num_idle_processes=IDLE_PROCESSES)
 
 
 @server.rtc_session(agent_name=AGENT_NAME)
