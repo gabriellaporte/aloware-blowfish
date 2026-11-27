@@ -1,13 +1,13 @@
 """What the agent can do during a call. Each tool reads the caller's diary from the call's state."""
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from livekit.agents import RunContext, ToolError, function_tool
 
-from clinic import Appointment, BookingRefused, Clinic, local_now, save_appointments
+from clinic import LUNCH_HOUR, Appointment, BookingRefused, Clinic, local_now, save_appointments
 
 logger = logging.getLogger("receptionist")
 
@@ -28,7 +28,10 @@ async def check_availability(context: RunContext[CallState], day: str) -> str:
     slots = context.userdata.clinic.free_slots(requested, now=local_now())
     if not slots:
         return f"No open times on {requested:%A %Y-%m-%d}."
-    return f"Open times on {requested:%A %Y-%m-%d}: {', '.join(f'{slot:%H:%M}' for slot in slots)}."
+    morning = _times(slot for slot in slots if slot.hour < LUNCH_HOUR)
+    afternoon = _times(slot for slot in slots if slot.hour > LUNCH_HOUR)
+    # The model read every open time aloud despite the prompt; a reminder next to the times holds.
+    return f"Open on {requested:%A %Y-%m-%d}. Morning: {morning}. Afternoon: {afternoon}. Offer at most three."
 
 
 @function_tool
@@ -122,6 +125,10 @@ async def end_call(context: RunContext[CallState], goodbye: str) -> None:
 
 
 TOOLS = {tool.info.name: tool for tool in (check_availability, book_appointment, find_appointment, move_appointment, cancel_appointment, transfer_to_staff)}
+
+
+def _times(slots: Iterable[time]) -> str:
+    return ", ".join(f"{slot:%H:%M}" for slot in slots) or "none"
 
 
 def _change(clinic: Clinic, change: Callable[[], Appointment]) -> Appointment:
