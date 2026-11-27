@@ -11,6 +11,8 @@ from livekit.plugins import openai
 LLM_MODEL = "gpt-4.1-mini"
 OPENAI_KEYS = ("OPENAI_API_KEY",)
 LIVEKIT_KEYS = ("LIVEKIT_API_KEY", "LIVEKIT_API_SECRET")
+# The model starts answering in about 0.6 s; a request still silent after 2 s has stalled, so try the next one.
+LLM_ATTEMPT_SECONDS = 2.0
 
 SpeechProviderName = Literal["openai", "livekit"]
 
@@ -62,7 +64,7 @@ def language_model() -> llm.LLM:
     models: list[llm.LLM] = [openai.LLM(model=LLM_MODEL)]
     if has_keys(LIVEKIT_KEYS):
         models.append(inference.LLM(f"openai/{LLM_MODEL}"))
-    return llm.FallbackAdapter(models)
+    return llm.FallbackAdapter(models, attempt_timeout=LLM_ATTEMPT_SECONDS)
 
 
 def _chosen_then_backups(speech: SpeechProviderName) -> list[SpeechProvider]:
