@@ -1,0 +1,34 @@
+const DEFAULT_PORT = 3000;
+
+export interface Config {
+  port: number;
+  publicHost: string;
+  twilioAuthToken: string;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  return {
+    port: env.PORT ? portNumber(env.PORT) : DEFAULT_PORT,
+    publicHost: bareHostname(requireEnv('PUBLIC_HOST', env)),
+    twilioAuthToken: requireEnv('TWILIO_AUTH_TOKEN', env),
+  };
+}
+
+export function requireEnv(name: string, env: NodeJS.ProcessEnv = process.env): string {
+  const value = env[name];
+  if (!value) throw new Error(`Missing environment variable ${name}`);
+  return value;
+}
+
+function portNumber(value: string): number {
+  const port = Number(value);
+  if (!Number.isInteger(port)) throw new Error(`PORT must be an integer, got ${value}`);
+  return port;
+}
+
+function bareHostname(value: string): string {
+  if (!URL.canParse(`https://${value}`) || new URL(`https://${value}`).host !== value) {
+    throw new Error(`PUBLIC_HOST must be a bare hostname such as abc.ngrok.app, got ${value}`);
+  }
+  return value;
+}
