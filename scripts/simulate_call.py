@@ -120,6 +120,8 @@ class Line:
 
 
 async def run_call(line: Line, speeches: list[bytes]) -> None:
+    while line.first_agent_audio_at is None:
+        await asyncio.sleep(0.05)
     await line.until_agent_done()
     for text, speech in zip(SCRIPT, speeches, strict=True):
         line.outgoing.extend(speech)
@@ -139,9 +141,10 @@ async def main() -> None:
     connected: asyncio.Future[tuple[asyncio.StreamReader, asyncio.StreamWriter]] = asyncio.get_running_loop().create_future()
     server = await asyncio.start_server(lambda r, w: connected.set_result((r, w)), "127.0.0.1", 0)
     port = server.sockets[0].getsockname()[1]
+    log = open(PROJECT_DIR / "agent.log", "w")
     agent = await asyncio.create_subprocess_exec(
         sys.executable, "-m", "livekit.agents", "console", "agent.py", "--connect-addr", f"127.0.0.1:{port}",
-        cwd=PROJECT_DIR, stdout=asyncio.subprocess.DEVNULL, stderr=open(PROJECT_DIR / "agent.log", "w"),
+        cwd=PROJECT_DIR, stdout=log, stderr=log,
     )
     reader, writer = await asyncio.wait_for(connected, timeout=60)
     line = Line(writer)
