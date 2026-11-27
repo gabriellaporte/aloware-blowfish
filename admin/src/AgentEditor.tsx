@@ -23,7 +23,7 @@ export function AgentEditor({ agentId, options }: { agentId: string; options: Op
       .catch((error: Error) => setStatus({ kind: 'failed', message: error.message }))
   }, [agentId])
 
-  if (!agent || !saved) return status.kind === 'failed' ? <p role="alert">{status.message}</p> : <div className="agent-row skeleton" />
+  if (!agent || !saved) return status.kind === 'failed' ? <p role="alert">{status.message}</p> : <div className="agent-card skeleton" />
 
   const changed = JSON.stringify(agent) !== JSON.stringify(saved)
 

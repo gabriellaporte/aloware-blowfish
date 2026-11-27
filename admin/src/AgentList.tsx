@@ -39,29 +39,39 @@ export function AgentList({ options }: { options: Options }) {
             )}
           </p>
         </div>
-        <button onClick={() => setDialog({ kind: 'create' })} disabled={!agents}>
-          <Plus aria-hidden="true" size={18} />
-          New agent
-        </button>
       </div>
       {error && <p role="alert">{error}</p>}
-      {!agents && !error && <div className="agent-row skeleton" />}
       <ul className="agents">
+        {!agents && !error && <li className="agent-card skeleton" />}
         {agents?.map((agent) => (
-          <li key={agent.id} className="agent-row">
-            <Avatar name={agent.name} tone="agent" agentId={agent.id} />
-            <div className="agent-summary">
-              <a href={agentHref(agent.id)} className="agent-name">
-                {agent.name}
-              </a>
-              <p>“{agent.greeting}”</p>
-              <ul className="facts">
-                <li>
+          <li key={agent.id} className="agent-card">
+            <div className="agent-card-head">
+              <Avatar name={agent.name} tone="agent" agentId={agent.id} />
+              <div>
+                <a href={agentHref(agent.id)} className="agent-name">
+                  {agent.name}
+                </a>
+                <p>
                   {voiceName(agent.voice)} · {providerLabel(agent)}
-                </li>
-                <li>{agent.tools.length === 1 ? '1 tool' : `${agent.tools.length} tools`}</li>
-              </ul>
+                </p>
+              </div>
+              <button
+                className="quiet icon-button"
+                aria-label={`Delete ${agent.name}`}
+                data-tooltip={agents.length === 1 ? 'Keep at least one agent' : `Delete ${agent.name}`}
+                disabled={agents.length === 1}
+                onClick={() => setDialog({ kind: 'delete', agent })}
+              >
+                <Trash2 aria-hidden="true" size={18} />
+              </button>
             </div>
+            <p className="agent-greeting">“{agent.greeting}”</p>
+            <ul className="facts" aria-label="Tools">
+              {agent.tools.length === 0 && <li>No tools</li>}
+              {agent.tools.map((tool) => (
+                <li key={tool}>{tool.replaceAll('_', ' ')}</li>
+              ))}
+            </ul>
             <div className="agent-actions">
               {options.browser_calls && (
                 <a href={callHref(agent.id)} className="button">
@@ -73,18 +83,18 @@ export function AgentList({ options }: { options: Options }) {
                 <Pencil aria-hidden="true" size={16} />
                 Edit
               </a>
-              <button
-                className="quiet icon-button"
-                aria-label={`Delete ${agent.name}`}
-                data-tooltip={agents.length === 1 ? 'Keep at least one agent' : `Delete ${agent.name}`}
-                disabled={agents.length === 1}
-                onClick={() => setDialog({ kind: 'delete', agent })}
-              >
-                <Trash2 aria-hidden="true" size={18} />
-              </button>
             </div>
           </li>
         ))}
+        {agents && (
+          <li>
+            <button className="new-agent" onClick={() => setDialog({ kind: 'create' })}>
+              <Plus aria-hidden="true" size={22} />
+              New agent
+              <small>Starts with {agents[0].name}’s instructions and tools</small>
+            </button>
+          </li>
+        )}
       </ul>
       {dialog.kind === 'create' && agents && <NewAgentDialog options={options} template={agents[0]} onClose={close} />}
       {dialog.kind === 'delete' && (
