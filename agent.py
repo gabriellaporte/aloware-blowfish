@@ -1,9 +1,11 @@
 import asyncio
 import logging
+from collections.abc import AsyncIterable
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
+from livekit import rtc
 from livekit.agents import (
     Agent,
     AgentFalseInterruptionEvent,
@@ -19,6 +21,7 @@ from livekit.agents import (
     FunctionToolsExecutedEvent,
     JobContext,
     JobProcess,
+    ModelSettings,
     PlayHandle,
     ToolExecutionUpdatedEvent,
     UserStateChangedEvent,
@@ -49,6 +52,7 @@ SECONDS_BETWEEN_SILENCE_CHECKS = 10
 # A cough or line noise has no words, so it no longer cuts the agent off; a one-word answer still does.
 WORDS_TO_INTERRUPT = 1
 DAYS_IN_CALENDAR = 14
+DIARY_TOOL_NAMES = {tool.info.name for tool in DIARY_TOOLS}
 TYPING_SOUND = AudioConfig(BuiltinAudioClip.KEYBOARD_TYPING, volume=0.3, fade_in=0.2, fade_out=0.3)
 
 PHONE_STYLE = """You are on a live phone call and everything you write is spoken aloud.
@@ -99,7 +103,9 @@ async def entrypoint(ctx: JobContext) -> None:
         vad=ctx.proc.userdata["vad"],
         turn_handling={"interruption": {"min_words": WORDS_TO_INTERRUPT}},
     )
-    agent = Agent(
+    player = BackgroundAudioPlayer()
+    agent = Receptionist(
+        Typist(session, player),
         instructions=instructions_for(config, local_now()),
         tools=[*(TOOLS[name] for name in config.tools), end_call],
     )
@@ -117,41 +123,60 @@ async def entrypoint(ctx: JobContext) -> None:
         logger.info("a sound from the caller paused the agent mid-speech (resumed: %s)", event.resumed)
 
     await session.start(room=ctx.room, agent=agent)
-    typing = BackgroundAudioPlayer()
-    await typing.start(room=ctx.room)
-    type_while_using_the_diary(session, typing)
+    await player.start(room=ctx.room)
     session.say(config.greeting)
 
 
-def type_while_using_the_diary(session: AgentSession, player: BackgroundAudioPlayer) -> None:
+class Typist:
     """A receptionist types while she looks something up or books it, not while she only thinks of what to say.
 
     The typing starts with a diary tool, keeps going under any "Let me check", and stops as the answer starts.
     """
-    diary_tools = {tool.info.name for tool in DIARY_TOOLS}
-    typing: PlayHandle | None = None
-    answer_is_next = False
 
-    @session.on("tool_execution_updated")
-    def start_typing(event: ToolExecutionUpdatedEvent) -> None:
-        nonlocal typing
-        if typing is None and isinstance(event.update, ToolCallStarted) and event.update.function_call.name in diary_tools:
-            typing = player.play(TYPING_SOUND)
+    def __init__(self, session: AgentSession, player: BackgroundAudioPlayer) -> None:
+        self._player = player
+        self._typing: PlayHandle | None = None
+        self._answer_is_next = False
+        session.on("tool_execution_updated", self._start_with_a_diary_tool)
+        session.on("function_tools_executed", self._expect_the_answer)
+        session.on("agent_state_changed", self._stop_when_interrupted)
 
-    # LiveKit reports the tools as done only after any words said before them have played.
-    @session.on("function_tools_executed")
-    def expect_the_answer(_: FunctionToolsExecutedEvent) -> None:
-        nonlocal answer_is_next
-        answer_is_next = typing is not None
+    def answer_started(self) -> None:
+        # The typing track keeps 400 ms buffered, so it stops on the answer's first words, before her voice plays.
+        if self._typing and self._answer_is_next:
+            self._stop()
 
-    @session.on("agent_state_changed")
-    def stop_typing(event: AgentStateChangedEvent) -> None:
-        nonlocal typing, answer_is_next
-        answered = event.new_state == "speaking" and answer_is_next
-        if typing and (answered or event.new_state == "listening"):
-            typing.stop()
-            typing = None
-            answer_is_next = False
+    def _start_with_a_diary_tool(self, event: ToolExecutionUpdatedEvent) -> None:
+        if self._typing is None and isinstance(event.update, ToolCallStarted) and event.update.function_call.name in DIARY_TOOL_NAMES:
+            self._typing = self._player.play(TYPING_SOUND)
+
+    def _expect_the_answer(self, _: FunctionToolsExecutedEvent) -> None:
+        # LiveKit reports the tools as done only after any words said before them have played.
+        self._answer_is_next = self._typing is not None
+
+    def _stop_when_interrupted(self, event: AgentStateChangedEvent) -> None:
+        if self._typing and event.new_state == "listening":
+            self._stop()
+
+    def _stop(self) -> None:
+        if self._typing:
+            self._typing.stop()
+        self._typing = None
+        self._answer_is_next = False
+
+
+class Receptionist(Agent):
+    def __init__(self, typist: Typist, instructions: str, tools: list[llm.Tool]) -> None:
+        super().__init__(instructions=instructions, tools=tools)
+        self._typist = typist
+
+    async def tts_node(self, text: AsyncIterable[str], model_settings: ModelSettings) -> AsyncIterable[rtc.AudioFrame]:
+        return Agent.default.tts_node(self, self._telling_the_typist(text), model_settings)
+
+    async def _telling_the_typist(self, text: AsyncIterable[str]) -> AsyncIterable[str]:
+        async for chunk in text:
+            self._typist.answer_started()
+            yield chunk
 
 
 def end_job_with_session(ctx: JobContext, session: AgentSession) -> None:
