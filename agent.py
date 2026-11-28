@@ -9,6 +9,9 @@ from livekit.agents import (
     AgentFalseInterruptionEvent,
     AgentServer,
     AgentSession,
+    AudioConfig,
+    BackgroundAudioPlayer,
+    BuiltinAudioClip,
     ChatMessage,
     ConversationItemAddedEvent,
     ErrorEvent,
@@ -41,6 +44,8 @@ SECONDS_BETWEEN_SILENCE_CHECKS = 10
 # A cough or line noise has no words, so it no longer cuts the agent off; a one-word answer still does.
 WORDS_TO_INTERRUPT = 1
 DAYS_IN_CALENDAR = 14
+# Soft typing while the agent waits on the model or a tool; the fade keeps a short wait almost silent.
+THINKING_SOUND = AudioConfig(BuiltinAudioClip.KEYBOARD_TYPING, volume=0.6, fade_in=0.5)
 
 PHONE_STYLE = """You are on a live phone call and everything you write is spoken aloud.
 - Answer in one or two short sentences and ask one question at a time.
@@ -108,6 +113,7 @@ async def entrypoint(ctx: JobContext) -> None:
         logger.info("a sound from the caller paused the agent mid-speech (resumed: %s)", event.resumed)
 
     await session.start(room=ctx.room, agent=agent)
+    await BackgroundAudioPlayer(thinking_sound=THINKING_SOUND).start(room=ctx.room, agent_session=session)
     session.say(config.greeting)
 
 
