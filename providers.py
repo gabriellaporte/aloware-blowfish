@@ -23,6 +23,11 @@ CARTESIA_VOICES = {
 }
 
 
+class MissingKeys(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("Set OPENAI_API_KEY, or LIVEKIT_API_KEY and LIVEKIT_API_SECRET, in .env")
+
+
 def has_keys(names: tuple[str, ...]) -> bool:
     return all(os.environ.get(name) for name in names)
 
@@ -75,9 +80,13 @@ def speaker_for(speech: SpeechProviderName, voice: str) -> tts.TTS:
 
 
 def language_model() -> llm.LLM:
-    models: list[llm.LLM] = [openai.LLM(model=LLM_MODEL)]
+    models: list[llm.LLM] = []
+    if has_keys(OPENAI_KEYS):
+        models.append(openai.LLM(model=LLM_MODEL))
     if has_keys(LIVEKIT_KEYS):
         models.append(inference.LLM(f"openai/{LLM_MODEL}"))
+    if not models:
+        raise MissingKeys
     return llm.FallbackAdapter(models, attempt_timeout=LLM_ATTEMPT_SECONDS)
 
 
@@ -85,4 +94,7 @@ def _chosen_then_backups(speech: SpeechProviderName) -> list[SpeechProvider]:
     """Only providers with keys, so an agent set to a provider whose keys are missing still talks through another."""
     chosen = SPEECH_PROVIDERS[speech]
     in_order = [chosen, *(provider for provider in SPEECH_PROVIDERS.values() if provider is not chosen)]
-    return [provider for provider in in_order if provider.is_configured()]
+    configured = [provider for provider in in_order if provider.is_configured()]
+    if not configured:
+        raise MissingKeys
+    return configured

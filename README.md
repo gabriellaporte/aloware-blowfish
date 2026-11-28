@@ -6,9 +6,9 @@ A phone receptionist for a small dental clinic, built with the LiveKit Agents SD
 
 ### Option A: Docker, talk in the browser (about 3 minutes)
 
-You need Docker, an OpenAI API key and a LiveKit Cloud project (the free plan is enough; the keys are under Settings → API Keys).
+You need Docker and a LiveKit Cloud project (the free plan is enough; the keys are under Settings → API Keys). An OpenAI API key is optional here: the latency numbers below were measured with one, and without it the same model runs through LiveKit Inference.
 
-1. Copy `.env.example` to `.env` and fill in the four values.
+1. Copy `.env.example` to `.env` and fill in the three LiveKit values, plus the OpenAI key if you have one.
 2. Run `docker compose up`.
 3. Open http://localhost:8340, press **Call** next to Riley, then **Call Riley**. Allow the microphone and say hi.
 
