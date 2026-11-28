@@ -31,6 +31,8 @@ const COPIED_FOR_MS = 1500
 
 const MICROPHONE_BLOCKED = 'The browser blocked the microphone. Allow it in the address bar and call again.'
 
+const agentMissing = (name: string) => `${name} did not join the call. Check that the agent is running: docker compose logs agent shows why.`
+
 const AGENT_STATE_LABELS: Record<string, string> = {
   connecting: 'Joining…',
   initializing: 'Joining…',
@@ -100,7 +102,15 @@ export function CallRoom({ agentId }: { agentId: string }) {
 
   return (
     <SessionProvider session={session}>
-      <Room key={callNumber} session={session} agent={agent} phase={phase} onCall={call} onHangUp={() => end('caller')} />
+      <Room
+        key={callNumber}
+        session={session}
+        agent={agent}
+        phase={phase}
+        onCall={call}
+        onHangUp={() => end('caller')}
+        onAgentMissing={() => fail(agentMissing(agent?.name ?? 'The agent'))}
+      />
     </SessionProvider>
   )
 }
@@ -111,9 +121,10 @@ interface RoomProps {
   phase: Phase
   onCall: () => void
   onHangUp: () => void
+  onAgentMissing: () => void
 }
 
-function Room({ session, agent, phase, onCall, onHangUp }: RoomProps) {
+function Room({ session, agent, phase, onCall, onHangUp, onAgentMissing }: RoomProps) {
   const agentSession = useAgent(session)
   const { messages } = useSessionMessages(session)
   const microphone = useTrackToggle({ source: Track.Source.Microphone })
@@ -121,6 +132,10 @@ function Room({ session, agent, phase, onCall, onHangUp }: RoomProps) {
   const callerSpeaking = useIsSpeaking(localParticipant)
   const name = agent?.name ?? ''
   const live = phase.kind === 'on-call'
+  // The session gives up after 20 s without the agent: no worker running, or one that crashed on joining.
+  useEffect(() => {
+    if (live && agentSession.state === 'failed') onAgentMissing()
+  }, [live, agentSession.state, onAgentMissing])
   // The session forgets its messages when the call ends, so the last call's stay on screen to read and copy.
   const [lastCall, setLastCall] = useState(messages)
   if (messages.length > 0 && messages !== lastCall) setLastCall(messages)
