@@ -101,7 +101,7 @@ async def entrypoint(ctx: JobContext) -> None:
         llm=language_model(),
         tts=speaker_for(config.speech, config.voice),
         vad=ctx.proc.userdata["vad"],
-        turn_handling={"interruption": {"min_words": WORDS_TO_INTERRUPT}},
+        turn_handling={"interruption": {"mode": "adaptive", "min_words": WORDS_TO_INTERRUPT}},
     )
     player = BackgroundAudioPlayer()
     agent = Receptionist(
