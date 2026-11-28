@@ -9,9 +9,11 @@ exchanges audio with it in real time, so the whole voice pipeline runs without a
 import argparse
 import asyncio
 import hashlib
+import os
 import statistics
 import struct
 import sys
+import tempfile
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -173,6 +175,7 @@ async def main(script: list[str], log: TextIO) -> None:
     connected: asyncio.Future[tuple[asyncio.StreamReader, asyncio.StreamWriter]] = asyncio.get_running_loop().create_future()
     server = await asyncio.start_server(lambda r, w: connected.set_result((r, w)), "127.0.0.1", 0)
     port = server.sockets[0].getsockname()[1]
+    diary = tempfile.TemporaryDirectory()
     agent = await asyncio.create_subprocess_exec(
         sys.executable,
         "-m",
@@ -182,6 +185,7 @@ async def main(script: list[str], log: TextIO) -> None:
         "--connect-addr",
         f"127.0.0.1:{port}",
         cwd=PROJECT_DIR,
+        env={**os.environ, "APPOINTMENTS_FILE": f"{diary.name}/appointments.json"},
         stdout=log,
         stderr=log,
     )
@@ -202,6 +206,7 @@ async def main(script: list[str], log: TextIO) -> None:
             task.cancel()
         agent.terminate()
         await agent.wait()
+        diary.cleanup()
 
 
 if __name__ == "__main__":
