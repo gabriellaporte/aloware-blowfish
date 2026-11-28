@@ -110,13 +110,16 @@ def _digits(phone: str) -> str:
 
 def open_clinic(today: date) -> Clinic:
     """The visits booked on earlier calls, plus some hours of the next two weeks taken by other patients."""
-    taken = {
+    return Clinic(load_appointments(), hours_taken_by_other_patients(today))
+
+
+def hours_taken_by_other_patients(today: date) -> set[datetime]:
+    return {
         datetime.combine(today + timedelta(days=offset), time(hour))
         for offset in range(DAYS_ALREADY_PARTLY_BOOKED)
         for hour in (10, 14, 15)
         if (offset + hour) % 2
     }
-    return Clinic(load_appointments(), taken)
 
 
 def load_appointments() -> list[Appointment]:
