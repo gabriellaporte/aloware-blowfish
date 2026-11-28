@@ -20,7 +20,7 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/), which in
 
 1. Copy `.env.example` to `.env` and fill in `OPENAI_API_KEY`.
 2. Run `uv sync`.
-3. Run `uv run -m livekit.agents console agent.py` and talk. The console always calls the first agent in the list, and without LiveKit keys it speaks with an OpenAI voice.
+3. Run `uv run agent.py console` and talk. The console always calls the first agent in the list, and without LiveKit keys it speaks with an OpenAI voice.
 
 To use the admin page with this option, run `docker compose up admin` next to it and open http://localhost:8340. Without Docker: `uv run uvicorn admin_api:app --port 8340` in one terminal and `npm install && npm run dev` inside `admin/` in another (needs Node 22), then open the address Vite prints.
 

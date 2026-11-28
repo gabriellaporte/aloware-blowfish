@@ -6,7 +6,7 @@ import { DeleteAgentDialog } from './DeleteAgentDialog'
 import { NewAgentDialog } from './NewAgentDialog'
 import { agentHref, callHref } from './route'
 
-const CONSOLE_COMMAND = 'uv run -m livekit.agents console agent.py'
+const CONSOLE_COMMAND = 'uv run agent.py console'
 
 type Dialog = { kind: 'none' } | { kind: 'create' } | { kind: 'delete'; agent: AgentConfig }
 
