@@ -126,7 +126,8 @@ async def end_call(context: RunContext[CallState], goodbye: str) -> None:
     farewell.add_done_callback(lambda _: context.session.shutdown())
 
 
-TOOLS = {tool.info.name: tool for tool in (check_availability, book_appointment, find_appointment, move_appointment, cancel_appointment, transfer_to_staff)}
+DIARY_TOOLS = (check_availability, book_appointment, find_appointment, move_appointment, cancel_appointment)
+TOOLS = {tool.info.name: tool for tool in (*DIARY_TOOLS, transfer_to_staff)}
 
 
 def _times(slots: Iterable[time]) -> str:

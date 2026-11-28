@@ -9,14 +9,18 @@ from livekit.agents import (
     AgentFalseInterruptionEvent,
     AgentServer,
     AgentSession,
+    AgentStateChangedEvent,
     AudioConfig,
     BackgroundAudioPlayer,
     BuiltinAudioClip,
     ChatMessage,
     ConversationItemAddedEvent,
     ErrorEvent,
+    FunctionToolsExecutedEvent,
     JobContext,
     JobProcess,
+    PlayHandle,
+    ToolExecutionUpdatedEvent,
     UserStateChangedEvent,
     cli,
     llm,
@@ -24,12 +28,13 @@ from livekit.agents import (
     tts,
     utils,
 )
+from livekit.agents.voice.events import ToolCallStarted
 from livekit.plugins import silero
 
 from clinic import local_now, open_clinic
 from config import AgentConfig, load_roster
 from providers import language_model, listener_for, speaker_for
-from tools import TOOLS, CallState, end_call
+from tools import DIARY_TOOLS, TOOLS, CallState, end_call
 
 load_dotenv()
 logger = logging.getLogger("receptionist")
@@ -44,8 +49,7 @@ SECONDS_BETWEEN_SILENCE_CHECKS = 10
 # A cough or line noise has no words, so it no longer cuts the agent off; a one-word answer still does.
 WORDS_TO_INTERRUPT = 1
 DAYS_IN_CALENDAR = 14
-# Soft typing while the agent waits on the model or a tool, heard from the start of the wait and faded out as she speaks.
-THINKING_SOUND = AudioConfig(BuiltinAudioClip.KEYBOARD_TYPING, volume=0.3, fade_in=0.2, fade_out=0.3)
+TYPING_SOUND = AudioConfig(BuiltinAudioClip.KEYBOARD_TYPING, volume=0.3, fade_in=0.2, fade_out=0.3)
 
 PHONE_STYLE = """You are on a live phone call and everything you write is spoken aloud.
 - Answer in one or two short sentences and ask one question at a time.
@@ -113,8 +117,41 @@ async def entrypoint(ctx: JobContext) -> None:
         logger.info("a sound from the caller paused the agent mid-speech (resumed: %s)", event.resumed)
 
     await session.start(room=ctx.room, agent=agent)
-    await BackgroundAudioPlayer(thinking_sound=THINKING_SOUND).start(room=ctx.room, agent_session=session)
+    typing = BackgroundAudioPlayer()
+    await typing.start(room=ctx.room)
+    type_while_using_the_diary(session, typing)
     session.say(config.greeting)
+
+
+def type_while_using_the_diary(session: AgentSession, player: BackgroundAudioPlayer) -> None:
+    """A receptionist types while she looks something up or books it, not while she only thinks of what to say.
+
+    The typing starts with a diary tool, keeps going under any "Let me check", and stops as the answer starts.
+    """
+    diary_tools = {tool.info.name for tool in DIARY_TOOLS}
+    typing: PlayHandle | None = None
+    answer_is_next = False
+
+    @session.on("tool_execution_updated")
+    def start_typing(event: ToolExecutionUpdatedEvent) -> None:
+        nonlocal typing
+        if typing is None and isinstance(event.update, ToolCallStarted) and event.update.function_call.name in diary_tools:
+            typing = player.play(TYPING_SOUND)
+
+    # LiveKit reports the tools as done only after any words said before them have played.
+    @session.on("function_tools_executed")
+    def expect_the_answer(_: FunctionToolsExecutedEvent) -> None:
+        nonlocal answer_is_next
+        answer_is_next = typing is not None
+
+    @session.on("agent_state_changed")
+    def stop_typing(event: AgentStateChangedEvent) -> None:
+        nonlocal typing, answer_is_next
+        answered = event.new_state == "speaking" and answer_is_next
+        if typing and (answered or event.new_state == "listening"):
+            typing.stop()
+            typing = None
+            answer_is_next = False
 
 
 def end_job_with_session(ctx: JobContext, session: AgentSession) -> None:
