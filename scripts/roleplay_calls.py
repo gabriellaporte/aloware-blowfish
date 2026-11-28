@@ -17,8 +17,8 @@ from livekit.agents.voice.run_result import ChatMessageEvent, FunctionCallEvent,
 from openai import AsyncOpenAI
 
 import clinic.diary as clinic
-from agent import instructions_for
 from calls.agent_config import load_roster
+from calls.prompt import instructions_for
 from calls.providers import language_model
 from clinic.tools import TOOLS, CallState, end_call
 
