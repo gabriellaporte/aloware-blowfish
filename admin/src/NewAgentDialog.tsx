@@ -12,7 +12,7 @@ interface Props {
 
 // Nothing is saved until the form is finished: closing the dialog leaves no half-made agent behind.
 export function NewAgentDialog({ options, template, onClose }: Props) {
-  const [draft, setDraft] = useState<NewAgent>({ name: '', greeting: '', speech: template.speech, voice: template.voice })
+  const [draft, setDraft] = useState<NewAgent>({ name: '', greeting: '', ...startingVoice(options, template) })
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string>()
 
@@ -63,4 +63,11 @@ export function NewAgentDialog({ options, template, onClose }: Props) {
       </form>
     </Modal>
   )
+}
+
+// The template's voice may need keys this setup lacks; start on one that can speak, so Create does not fail.
+function startingVoice(options: Options, template: AgentConfig): Pick<NewAgent, 'speech' | 'voice'> {
+  const usable = options.speech.filter((provider) => provider.configured)
+  if (usable.length === 0 || usable.some((provider) => provider.name === template.speech)) return { speech: template.speech, voice: template.voice }
+  return { speech: usable[0].name, voice: usable[0].voices[0] }
 }
