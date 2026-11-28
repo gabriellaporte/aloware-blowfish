@@ -1,4 +1,45 @@
-# Bright Smile Dental receptionist
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="admin/public/blowfish-on-dark.png">
+    <img src="admin/public/blowfish.png" alt="Blowfish logo" width="104">
+  </picture>
+</p>
+
+<h1 align="center">Blowfish</h1>
+
+<p align="center">
+  Riley, a phone receptionist for a dental clinic, built on LiveKit Agents,<br>
+  and the admin that shapes her voice, instructions and tools.
+</p>
+
+<p align="center">
+  <img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-1A4140?style=flat-square&logo=python&logoColor=D0F27A">
+  <img alt="LiveKit Agents 1.8" src="https://img.shields.io/badge/LiveKit_Agents-1.8-1A4140?style=flat-square">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-1A4140?style=flat-square&logo=react&logoColor=D0F27A">
+  <img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Compose-1A4140?style=flat-square&logo=docker&logoColor=D0F27A">
+</p>
+
+<p align="center">
+  <a href="#run-it"><b>Run it</b></a> ·
+  <a href="#what-i-built"><b>What I built</b></a> ·
+  <a href="#bonus-latency"><b>Latency</b></a> ·
+  <a href="#with-more-time"><b>With more time</b></a>
+</p>
+
+<p align="center">
+  <img src="docs/call.png" alt="A call with Riley in the admin: she reads three open Tuesday times while the live transcript fills in" width="100%">
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/agents.png" alt="The agents page: Riley's card with her voice, first message and tools, and a card to create a new agent"></td>
+    <td width="50%"><img src="docs/editor.png" alt="Riley's editor: name, voice with a sample to play, first message and instructions"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Every agent, with a readiness check for each key in <code>.env</code></sub></td>
+    <td align="center"><sub>Edits apply from the next call, with no restart</sub></td>
+  </tr>
+</table>
 
 A phone receptionist for a small dental clinic, built with the LiveKit Agents SDK (Python). Riley answers the call, checks open times, books, finds, moves and cancels visits, hands the caller to a person when needed and hangs up after the goodbye. A small React admin lists the agents, creates new ones, edits each one's instructions, persona, voice and tools, and calls them from the browser. Every new call picks up the saved settings.
 
