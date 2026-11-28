@@ -120,6 +120,20 @@ What I learned:
 - Starting the voice early (`preemptive_tts`) made things slower: 1.88 s median against 1.67 s over the same 16 turns, so it stays off. LiveKit already starts the model early by default.
 - About 0.6 s is the end-of-turn wait: LiveKit waits half a second of silence before it answers. That is the next stage to tune, but a caller reading out a phone number pauses between groups of digits, and a shorter wait would answer in the middle of it.
 
+## What I like about LiveKit
+
+I had worked with LiveKit before at SalesCloser, where our sales agent joined LiveKit rooms as a video avatar. Building Riley, what I liked most was how little code the human parts of a call took.
+
+The typing sound is a good example. `BackgroundAudioPlayer` ships a keyboard clip, and the session tells me when a tool starts and finishes, so Riley types only while she looks something up or books a visit. Overriding `tts_node` lets me stop the typing as soon as her answer starts. Interruptions were similar: LiveKit's adaptive interruption model tells an "uh-huh" apart from someone actually cutting in, with a one-word minimum as the fallback, and if a noise does pause her, the session picks her sentence back up.
+
+LiveKit Inference gave me Deepgram Nova-3, Aura-2 and Cartesia Sonic-3 with the project keys I already had, so there was no other account to open. Changing the voice means swapping one object, which is why the admin can offer three providers in one picker. Aura-2 starts speaking in about 0.2 s, and going through Inference was as fast as using a Deepgram key directly.
+
+`FallbackAdapter` covers the speech-to-text, the voice and the model. The only thing I added was a 2 s limit on the model, after one OpenAI request hung for 9 s.
+
+For the latency work, every message already carries its turn's metrics (end of speech, first token, first audio), so I wrote no timers of my own. LiveKit's end-to-end number matched my script's within 0.1 s.
+
+Testing without a microphone was simple. The console mode talks plain TCP, so a script can play a whole call with synthetic speech, and `AgentSession.run` takes text and returns every tool call, which is what the confused-caller tests use. On the admin side, the agent publishes whether it is listening, thinking or speaking, and LiveKit's React hooks hand the page that state, the voice levels and the live transcript.
+
 ## With more time
 
 - Keep bookings in a real calendar instead of a JSON file.
