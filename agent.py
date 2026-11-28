@@ -44,8 +44,8 @@ SECONDS_BETWEEN_SILENCE_CHECKS = 10
 # A cough or line noise has no words, so it no longer cuts the agent off; a one-word answer still does.
 WORDS_TO_INTERRUPT = 1
 DAYS_IN_CALENDAR = 14
-# Soft typing while the agent waits on the model or a tool; the fade keeps a short wait almost silent.
-THINKING_SOUND = AudioConfig(BuiltinAudioClip.KEYBOARD_TYPING, volume=0.6, fade_in=0.5)
+# Soft typing while the agent waits on the model or a tool; it fades in so a short wait stays almost silent, and fades out under her first words.
+THINKING_SOUND = AudioConfig(BuiltinAudioClip.KEYBOARD_TYPING, volume=0.3, fade_in=1.0, fade_out=0.6)
 
 PHONE_STYLE = """You are on a live phone call and everything you write is spoken aloud.
 - Answer in one or two short sentences and ask one question at a time.
