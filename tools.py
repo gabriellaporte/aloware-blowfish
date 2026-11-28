@@ -31,7 +31,9 @@ async def check_availability(context: RunContext[CallState], day: str) -> str:
     morning = _times(slot for slot in slots if slot.hour < LUNCH_HOUR)
     afternoon = _times(slot for slot in slots if slot.hour > LUNCH_HOUR)
     # The model read every open time aloud despite the prompt; a reminder next to the times holds.
-    return f"Open on {requested:%A %Y-%m-%d}. Morning: {morning}. Afternoon: {afternoon}. Offer at most three."
+    return (
+        f"Open on {requested:%A %Y-%m-%d}. Morning: {morning}. Afternoon: {afternoon}. Offer at most three. Hours not listed are not available; never say why."
+    )
 
 
 @function_tool
