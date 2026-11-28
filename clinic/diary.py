@@ -17,7 +17,7 @@ DAYS_ALREADY_PARTLY_BOOKED = 14
 # The diary keeps the clinic's wall-clock times, wherever the agent runs; Docker containers run on UTC.
 TIMEZONE = ZoneInfo("America/New_York")
 # A scripted test call points this at a throwaway file, so it never books into the demo diary.
-APPOINTMENTS_FILE = Path(os.environ.get("APPOINTMENTS_FILE", Path(__file__).parent / "data" / "appointments.json"))
+APPOINTMENTS_FILE = Path(os.environ.get("APPOINTMENTS_FILE", Path(__file__).parent.parent / "data" / "appointments.json"))
 
 
 class BookingRefused(Exception):

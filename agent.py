@@ -34,10 +34,10 @@ from livekit.agents import (
 from livekit.agents.voice.events import ToolCallStarted
 from livekit.plugins import silero
 
-from clinic import local_now, open_clinic
-from config import AgentConfig, load_roster
-from providers import language_model, listener_for, speaker_for
-from tools import DIARY_TOOLS, TOOLS, CallState, end_call
+from calls.agent_config import AgentConfig, load_roster
+from calls.providers import language_model, listener_for, speaker_for
+from clinic.diary import local_now, open_clinic
+from clinic.tools import DIARY_TOOLS, TOOLS, CallState, end_call
 
 load_dotenv()
 logger = logging.getLogger("receptionist")

@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from livekit import rtc
 from livekit.agents.utils import http_context
 
-from providers import SPEECH_PROVIDERS
+from calls.providers import SPEECH_PROVIDERS
 
 PREVIEW_DIR = Path(__file__).parent.parent / "admin" / "public" / "voices"
 SAMPLE = "Hi, thanks for calling. How can I help you today?"

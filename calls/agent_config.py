@@ -5,10 +5,10 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
-from providers import SPEECH_PROVIDERS, SpeechProviderName
-from tools import TOOLS
+from calls.providers import SPEECH_PROVIDERS, SpeechProviderName
+from clinic.tools import TOOLS
 
-ROSTER_FILE = Path(__file__).parent / "data" / "agents.json"
+ROSTER_FILE = Path(__file__).parent.parent / "data" / "agents.json"
 
 
 def _known_tool(name: str) -> str:

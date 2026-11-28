@@ -7,7 +7,7 @@ from datetime import date, datetime, time
 
 from livekit.agents import RunContext, ToolError, function_tool
 
-from clinic import LUNCH_HOUR, Appointment, BookingRefused, Clinic, local_now, save_appointments
+from clinic.diary import LUNCH_HOUR, Appointment, BookingRefused, Clinic, local_now, save_appointments
 
 logger = logging.getLogger("receptionist")
 

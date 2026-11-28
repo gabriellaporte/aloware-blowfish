@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from config import AgentConfig, LastAgent, NewAgent, Roster, UnknownAgent
+from calls.agent_config import AgentConfig, LastAgent, NewAgent, Roster, UnknownAgent
 
 
 def riley(agent_id: str = "0000000a") -> AgentConfig:

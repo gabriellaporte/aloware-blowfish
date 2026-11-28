@@ -16,11 +16,11 @@ from livekit.agents import Agent, AgentSession
 from livekit.agents.voice.run_result import ChatMessageEvent, FunctionCallEvent, FunctionCallOutputEvent
 from openai import AsyncOpenAI
 
-import clinic
+import clinic.diary as clinic
 from agent import instructions_for
-from config import load_roster
-from providers import language_model
-from tools import TOOLS, CallState, end_call
+from calls.agent_config import load_roster
+from calls.providers import language_model
+from clinic.tools import TOOLS, CallState, end_call
 
 CALLER_MODEL = "gpt-4.1"
 MAX_CALLER_TURNS = 14

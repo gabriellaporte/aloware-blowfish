@@ -15,9 +15,9 @@ from livekit import api
 from pydantic import BaseModel
 
 from agent import AGENT_NAME
-from config import AgentConfig, LastAgent, NewAgent, Roster, ToolName, UnknownAgent, load_roster, save_roster
-from providers import SPEECH_PROVIDERS, SpeechProviderName
-from tools import TOOLS
+from calls.agent_config import AgentConfig, LastAgent, NewAgent, Roster, ToolName, UnknownAgent, load_roster, save_roster
+from calls.providers import SPEECH_PROVIDERS, SpeechProviderName
+from clinic.tools import TOOLS
 
 load_dotenv()
 

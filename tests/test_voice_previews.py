@@ -1,4 +1,4 @@
-from providers import SPEECH_PROVIDERS
+from calls.providers import SPEECH_PROVIDERS
 from scripts.record_voice_previews import PREVIEW_DIR
 
 

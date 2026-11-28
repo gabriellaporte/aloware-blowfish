@@ -1,6 +1,6 @@
 import pytest
 
-from providers import MissingKeys, language_model, speaker_for
+from calls.providers import MissingKeys, language_model, speaker_for
 
 
 def test_an_agent_speaks_through_another_provider_when_its_own_keys_are_missing(monkeypatch: pytest.MonkeyPatch) -> None:

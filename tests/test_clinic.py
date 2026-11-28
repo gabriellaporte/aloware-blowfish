@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-import clinic as clinic_module
-from clinic import Appointment, BookingRefused, Clinic
+import clinic.diary as clinic_module
+from clinic.diary import Appointment, BookingRefused, Clinic
 
 MONDAY = date(2026, 11, 30)
 SATURDAY = date(2026, 11, 28)
