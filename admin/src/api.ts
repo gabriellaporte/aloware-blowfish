@@ -44,7 +44,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 async function problem(response: Response): Promise<string> {
   const body = await response.json().catch(() => undefined)
   if (typeof body?.detail === 'string') return body.detail
-  if (Array.isArray(body?.detail)) return body.detail.map((issue: { msg: string }) => issue.msg).join('; ')
+  if (Array.isArray(body?.detail)) return body.detail.map((issue: { loc: string[]; msg: string }) => `${issue.loc.at(-1)}: ${issue.msg}`).join('; ')
   return `The server answered ${response.status}.`
 }
 

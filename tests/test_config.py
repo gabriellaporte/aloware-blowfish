@@ -1,4 +1,5 @@
 import pytest
+from pydantic import ValidationError
 
 from config import AgentConfig, LastAgent, NewAgent, Roster, UnknownAgent
 
@@ -55,3 +56,10 @@ def test_keeps_the_last_agent() -> None:
 def test_rejects_a_voice_from_another_provider() -> None:
     with pytest.raises(ValueError, match="openai has no voice named 'thalia'"):
         AgentConfig.model_validate(riley().model_dump() | {"voice": "thalia"})
+
+
+def test_refuses_a_name_or_greeting_made_only_of_spaces() -> None:
+    with pytest.raises(ValidationError, match="name"):
+        NewAgent(name="   ", greeting="Hi.", speech="openai", voice="coral")
+    with pytest.raises(ValidationError, match="greeting"):
+        NewAgent(name="Sam", greeting="  ", speech="openai", voice="coral")

@@ -3,7 +3,7 @@ import secrets
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from providers import SPEECH_PROVIDERS, SpeechProviderName
 from tools import TOOLS
@@ -22,6 +22,8 @@ ToolName = Annotated[str, AfterValidator(_known_tool)]
 
 class NewAgent(BaseModel):
     """What the admin asks for when it creates an agent."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
 
     name: str = Field(min_length=1, max_length=40)
     greeting: str = Field(min_length=1, max_length=300)
