@@ -68,7 +68,7 @@ async def find_appointment(context: RunContext[CallState], phone: str) -> str:
 
 @function_tool
 async def move_appointment(context: RunContext[CallState], phone: str, visit_starts_at: str, new_day: str, new_start_time: str) -> str:
-    """Moves one of the caller's upcoming visits to a new time, once they have confirmed the new time.
+    """Moves one of the caller's upcoming visits to a new time, once you have said which visit and they have confirmed the new time.
 
     Args:
         phone: The phone number the visit was booked with, digits only.
@@ -86,7 +86,7 @@ async def move_appointment(context: RunContext[CallState], phone: str, visit_sta
 
 @function_tool
 async def cancel_appointment(context: RunContext[CallState], phone: str, visit_starts_at: str) -> str:
-    """Cancels one of the caller's upcoming visits, once they have confirmed they want it cancelled.
+    """Cancels one of the caller's upcoming visits, once you have said which visit and they have confirmed they want it cancelled.
 
     Args:
         phone: The phone number the visit was booked with, digits only.
@@ -101,7 +101,7 @@ async def cancel_appointment(context: RunContext[CallState], phone: str, visit_s
 
 @function_tool
 async def transfer_to_staff(reason: str) -> str:
-    """Transfers the caller to the front desk staff, when they ask for a person or need something you cannot do.
+    """Transfers the caller to the front desk staff, when they ask for a person, a treatment other than a checkup and cleaning, or a specific insurance plan.
 
     Args:
         reason: One sentence for the staff member about why the caller needs them.
