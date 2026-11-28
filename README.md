@@ -29,7 +29,7 @@ To use the admin page with this option, run `docker compose up admin` next to it
 - **Scenario.** A caller wants a cleaning on Tuesday afternoon. Riley checks the diary, offers times, takes the name and phone number, reads the number back and books.
 - **Tools.** `check_availability`, `book_appointment`, `find_appointment`, `move_appointment`, `cancel_appointment` and `transfer_to_staff`. Each one can be switched off in the admin, and the model only sees the ones that are on. `end_call` is always on: the agent says its goodbye, which the caller cannot cut short, and then hangs up. A caller's visits are found by phone number, so a family can share one; bookings are saved to `data/appointments.json`, so a visit booked on one call can be moved or cancelled on the next. Some hours of the next two weeks are taken by other patients, so the demo works on any day.
 - **When things go wrong.** If a provider fails, the call switches to the other one (OpenAI or LiveKit Inference) without the caller noticing. If every provider of a stage fails, the caller hears a recorded apology and the call ends, instead of silence. A caller who goes quiet is asked twice whether they are still there, then the agent says goodbye and hangs up.
-- **Guardrails.** The clinic refuses bookings with no name, a short phone number, a past time or a taken slot, and Riley reads the refusal to the caller. The prompt keeps her from giving medical advice, sends emergencies to 911, never shares other patients' details and steers off-topic talk back to the clinic. These rules sit after the editable instructions and are not editable, so an operator cannot remove them by accident.
+- **Guardrails.** The clinic refuses bookings with no name, a short phone number, a past time or a taken slot, and Riley reads the refusal to the caller. The prompt keeps her from giving medical advice, sends emergencies to 911, never says who holds a time or whether someone is a patient, and steers off-topic talk back to the clinic. A caller's visits are found only by the phone number they were booked with, so anyone who knows the number can see and change them; a real clinic would also ask for a date of birth. These rules sit after the editable instructions and are not editable, so an operator cannot remove them by accident.
 - **Sounding like a phone call.** Short answers, one question at a time, times, dates and phone numbers written the usual way ("2:00 PM", "(555) 201-4489") so the voice reads them naturally and the transcript is easy to read, a few words before each lookup so there is no dead air, and no lists or markdown that would sound odd when spoken. Riley reads back the name, time and number and waits for a yes before booking, and offers at most three times; `check_availability` splits the open times into morning and afternoon and repeats that limit, because the prompt alone did not stop her from reading all five.
 - **Dates the caller says.** The prompt lists the next 14 days with their dates. Without it, "next Monday" was booked a week late on a real call.
 - **Trying it without a microphone.** `uv run scripts/simulate_call.py` plays a scripted booking call, `uv run scripts/simulate_call.py guardrails` asks for medication advice and another patient's visit, then for a person, and `uv run scripts/simulate_call.py silence` says nothing at all.
@@ -40,7 +40,7 @@ To use the admin page with this option, run `docker compose up admin` next to it
 ### Decisions
 
 - **The first message is its own field.** It is spoken word for word as the call connects, with no model call, so the caller hears it at once and it always says the same thing.
-- **No database.** The admin API and the agent share one JSON file, as the brief allows. Saving writes a temporary file and renames it, so a call that starts mid-save never reads half a file, and the API saves one edit at a time.
+- **No database.** The admin API and the agent share one JSON file, as the brief allows. Saving writes a temporary file and renames it, so a call that starts mid-save never reads half a file, and the API saves one edit at a time. Bookings live in `data/appointments.json` the same way. Each call reads the diary when it starts, so two calls at the same moment could overwrite each other's booking; a real calendar would fix that.
 - **One worker, many agents.** A single worker serves every agent and reads the agent's settings when a call starts, instead of one worker per agent. That keeps "edit, then call again" instant.
 - **Deepgram's Andromeda by default, OpenAI underneath.** Riley speaks with Deepgram's Aura-2 Andromeda through LiveKit Inference; Aura-2 was the fastest speech I measured. A call uses only providers whose keys are set, so with just an OpenAI key every stage runs on OpenAI. Cartesia sounds the most natural and comes first in the voice picker; OpenAI comes last.
 - **Speech providers in one table.** `providers.py` maps each provider to its STT, TTS and voices, and wraps them in LiveKit's fallback adapters. A new one, such as Deepgram with its own key, is one entry.
@@ -60,7 +60,7 @@ Median time from the end of the caller's speech to the first audio of the reply,
 | Speech (LLM is `gpt-4.1-mini` in all rows) | Caller waited |
 |---|---|
 | OpenAI STT and TTS, with TTS style instructions | 3.1 s |
-| OpenAI STT and TTS, without them (the default now) | 2.8 s |
+| OpenAI STT and TTS, without them (used when only an OpenAI key is set) | 2.8 s |
 | Deepgram Nova-3 and Aura-2 through LiveKit Inference | 1.5 s |
 | Deepgram Nova-3 and Cartesia Sonic-3 through LiveKit Inference (12 turns) | 1.7 s |
 | Deepgram Nova-3 and Aura-2 with a direct Deepgram key | 1.4 s |
@@ -71,12 +71,14 @@ What I learned:
 - LiveKit Inference is about as fast as a direct Deepgram key, so there is no reason to ask reviewers for another account.
 - The TTS style instructions cost about 0.2 s per reply, so I removed them.
 - In one run the OpenAI request stalled and the caller waited 9 s before the fallback answered. The model normally starts in about 0.6 s, so the agent now gives up on a request after 2 s and asks the other provider. The fallbacks themselves add nothing: 2.91 s median with them, 2.92 s without, over 12 turns.
-- About 0.6 s is the end-of-turn wait (silence detection plus the turn detector). That is the next stage to tune, but cutting it too far makes the agent talk over people who pause mid-sentence.
+- Booking is the slowest turn. After "Yes, that's right" the agent has to book before it can answer, so the caller waited 2.7 to 3.7 s, against 1.3 to 2.1 s for the other turns (4 scripted calls). On lookups Riley says "Let me check" while the tool runs; asking her to do the same before booking made her skip the words on lookups too. A soft typing sound from LiveKit's `BackgroundAudioPlayer` now plays while she waits. It does not shorten the wait; it tells the caller someone is working.
+- Starting the voice early (`preemptive_tts`) made things slower: 1.88 s median against 1.67 s over the same 16 turns, so it stays off. LiveKit already starts the model early by default.
+- About 0.6 s is the end-of-turn wait: LiveKit waits half a second of silence before it answers. That is the next stage to tune, but a caller reading out a phone number pauses between groups of digits, and a shorter wait would answer in the middle of it.
 
 ## With more time
 
 - Keep bookings in a real calendar instead of a JSON file.
 - A phone number through LiveKit SIP, so it can be tested from a real phone.
-- Automated evals of whole conversations: right tool, right arguments, guardrails held.
+- Run whole-conversation evals on every change: a model plays confused callers (changing their minds, giving a short number, asking about other patients) and another grades the call. I ran 19 of these by hand while tuning the prompt.
 - Tune the end-of-turn wait and interruptions with real callers, not synthetic ones.
 - Show each turn's latency live in the admin page.
